@@ -33,7 +33,10 @@ export default function SearchPage() {
       userStats?.forEach(s => { statsMap[s.user_id] = s })
     }
 
-    setListings((data || []).map(l => ({ ...l, _stats: statsMap[l.user_id] || null })))
+    const today = new Date().toISOString().split('T')[0]
+    setListings((data || [])
+      .filter(l => !l.events?.event_date || l.events.event_date >= today)
+      .map(l => ({ ...l, _stats: statsMap[l.user_id] || null })))
     setLoading(false)
   }
 
