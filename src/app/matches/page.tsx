@@ -30,11 +30,11 @@ export default function MatchesPage() {
     // Fetch all in parallel
     const [inRes, outRes, listRes] = await Promise.all([
       supabase.from('offers')
-        .select('*, listings ( *, events ( name, event_date, province ) ), users:buyer_id ( display_name, avatar_url )')
+        .select('*, listings ( *, events ( name, event_date, province ) ), users:buyer_id ( display_name, avatar_url, email, phone )')
         .eq('seller_id', user.id)
         .order('created_at', { ascending: false }),
       supabase.from('offers')
-        .select('*, listings ( *, events ( name, event_date, province ) ), users:seller_id ( display_name, avatar_url )')
+        .select('*, listings ( *, events ( name, event_date, province ) ), users:seller_id ( display_name, avatar_url, email, phone )')
         .eq('buyer_id', user.id)
         .order('created_at', { ascending: false }),
       supabase.from('listings')
@@ -184,8 +184,20 @@ export default function MatchesPage() {
                   )}
 
                   {offer.status === 'accepted' && (
-                    <div className="bg-emerald-50 rounded-xl p-3 text-center text-sm text-emerald-700 font-semibold">
-                      ✅ ตอบรับแล้ว — ผู้ซื้อจะได้รับแจ้ง
+                    <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 space-y-1.5">
+                      <div className="font-semibold text-center">✅ ตอบรับแล้ว — ติดต่อผู้ซื้อได้เลย</div>
+                      {buyer?.email && (
+                        <div className="flex items-center gap-2 text-xs">
+                          <span>📧</span>
+                          <a href={`mailto:${buyer.email}`} className="underline underline-offset-2">{buyer.email}</a>
+                        </div>
+                      )}
+                      {buyer?.phone && (
+                        <div className="flex items-center gap-2 text-xs">
+                          <span>📞</span>
+                          <a href={`tel:${buyer.phone}`} className="underline underline-offset-2">{buyer.phone}</a>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -232,8 +244,20 @@ export default function MatchesPage() {
                   </div>
 
                   {offer.status === 'accepted' && (
-                    <div className="bg-emerald-50 rounded-xl p-3 text-center text-sm text-emerald-700 font-semibold mt-3">
-                      🎉 ผู้ขายตอบรับแล้ว! ติดต่อนัดรับได้เลย
+                    <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 mt-3 space-y-1.5">
+                      <div className="font-semibold text-center">🎉 ผู้ขายตอบรับแล้ว! ติดต่อนัดรับได้เลย</div>
+                      {seller?.email && (
+                        <div className="flex items-center gap-2 text-xs">
+                          <span>📧</span>
+                          <a href={`mailto:${seller.email}`} className="underline underline-offset-2">{seller.email}</a>
+                        </div>
+                      )}
+                      {seller?.phone && (
+                        <div className="flex items-center gap-2 text-xs">
+                          <span>📞</span>
+                          <a href={`tel:${seller.phone}`} className="underline underline-offset-2">{seller.phone}</a>
+                        </div>
+                      )}
                     </div>
                   )}
                   {offer.status === 'rejected' && (

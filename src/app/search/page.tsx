@@ -19,6 +19,9 @@ export default function SearchPage() {
 
   async function fetchListings() {
     setLoading(true)
+    // Expire listings whose event has passed (fire-and-forget; safe to fail before migration is run)
+    Promise.resolve(supabase.rpc('expire_old_listings')).catch(() => {})
+
     const { data } = await supabase
       .from('listings')
       .select('*, events ( id, name, name_en, event_date, province, venue ), users ( display_name, avatar_url )')
@@ -33,7 +36,10 @@ export default function SearchPage() {
       userStats?.forEach(s => { statsMap[s.user_id] = s })
     }
 
-    setListings((data || []).map(l => ({ ...l, _stats: statsMap[l.user_id] || null })))
+    const today = new Date().toISOString().split('T')[0]
+    setListings((data || [])
+      .filter(l => !l.events?.event_date || l.events.event_date >= today)
+      .map(l => ({ ...l, _stats: statsMap[l.user_id] || null })))
     setLoading(false)
   }
 

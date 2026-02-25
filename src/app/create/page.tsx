@@ -214,7 +214,7 @@ function CreateListingPage() {
       additionalImages = uploaded.additionalImages
     }
 
-    const { error: insertError } = await supabase.from('listings').insert({
+    const { data: newListing, error: insertError } = await supabase.from('listings').insert({
       user_id: user.id,
       event_id: selectedEvent.id,
       type,
@@ -229,17 +229,23 @@ function CreateListingPage() {
       includes_other: type === 'sell' && otherChecked && otherText ? otherText : null,
       price_mode: priceMode,
       asking_price: parseInt(askingPrice),
-      min_price: priceMode === 'hidden' && minPrice ? parseInt(minPrice) : null,
+      min_price: priceMode === 'hidden' && type === 'sell' && minPrice ? parseInt(minPrice) : null,
       max_price: type === 'buy' && priceMode === 'hidden' && minPrice ? parseInt(minPrice) : null,
       meetup_location: meetup || null,
       note: note || null,
       bib_image_url: bibImageUrl,
       additional_images: additionalImages.length > 0 ? additionalImages : null,
       status: 'waiting',
-    })
+    }).select('id').single()
 
     setLoading(false)
     if (insertError) { setError(insertError.message); return }
+
+    // Auto-match hidden price listings (fire-and-forget)
+    if (newListing?.id && priceMode === 'hidden') {
+      Promise.resolve(supabase.rpc('auto_match_listing', { new_listing_id: newListing.id })).catch(() => {})
+    }
+
     setSuccess(true)
     setTimeout(() => router.push('/search'), 1500)
   }
