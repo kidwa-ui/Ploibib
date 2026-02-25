@@ -101,6 +101,7 @@ CREATE TRIGGER on_offer_accepted
   FOR EACH ROW EXECUTE FUNCTION handle_offer_accepted();
 
 -- 10. RPC: expire listings whose event has already passed
+DROP FUNCTION IF EXISTS expire_old_listings();
 CREATE OR REPLACE FUNCTION expire_old_listings()
 RETURNS integer AS $$
 DECLARE

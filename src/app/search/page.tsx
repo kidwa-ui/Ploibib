@@ -20,7 +20,7 @@ export default function SearchPage() {
   async function fetchListings() {
     setLoading(true)
     // Expire listings whose event has passed (fire-and-forget; safe to fail before migration is run)
-    supabase.rpc('expire_old_listings').then(() => {}).catch(() => {})
+    Promise.resolve(supabase.rpc('expire_old_listings')).catch(() => {})
 
     const { data } = await supabase
       .from('listings')

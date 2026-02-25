@@ -243,8 +243,7 @@ function CreateListingPage() {
 
     // Auto-match hidden price listings (fire-and-forget)
     if (newListing?.id && priceMode === 'hidden') {
-      supabase.rpc('auto_match_listing', { new_listing_id: newListing.id })
-        .then(() => {}).catch(() => {})
+      Promise.resolve(supabase.rpc('auto_match_listing', { new_listing_id: newListing.id })).catch(() => {})
     }
 
     setSuccess(true)
