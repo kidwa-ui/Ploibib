@@ -1,100 +1,347 @@
+'use client'
+
+import { useState, useEffect, useCallback, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Header from '@/components/Header'
-import { createClient } from '@/lib/supabase-server'
+import { createClient } from '@/lib/supabase-client'
 
-export default async function EventPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
-  const { id } = await searchParams
+// ─── Rep helpers ────────────────────────────────────────────────────────────
+
+function repLevel(stats: any): 'new' | 'trusted' | 'highly_trusted' {
+  if (!stats) return 'new'
+  const score = 50 + (stats.completed_deals * 5) - (stats.cancelled_deals * 15) - (stats.no_response_count * 10)
+  return score >= 81 ? 'highly_trusted' : score >= 56 ? 'trusted' : 'new'
+}
+const repLabel: Record<string, { text: string; dot: string }> = {
+  new: { text: 'ใหม่', dot: 'bg-gray-300' },
+  trusted: { text: 'Trusted', dot: 'bg-blue-500' },
+  highly_trusted: { text: 'Highly Trusted', dot: 'bg-emerald-500' },
+}
+
+// ─── Sub-components ──────────────────────────────────────────────────────────
+
+function UserRow({ listing }: { listing: any }) {
+  const user = listing.users
+  const level = repLevel(listing._stats)
+  const rep = repLabel[level]
+  return (
+    <div className="flex items-center gap-2 px-3 py-2 border-t border-gray-50 first:border-0">
+      <Link href={`/profile/${listing.user_id}`} className="shrink-0">
+        {user?.avatar_url
+          ? <img src={user.avatar_url} alt="" className="w-7 h-7 rounded-full object-cover" />
+          : <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-[10px]">🏃</div>
+        }
+      </Link>
+      <div className="flex-1 min-w-0">
+        <Link href={`/profile/${listing.user_id}`}
+          className="text-[11px] font-semibold text-gray-800 truncate block hover:text-blue-600">
+          {user?.display_name}
+        </Link>
+        <div className="flex items-center gap-1 mt-0.5">
+          {level !== 'new' && <span className={`w-1.5 h-1.5 rounded-full ${rep.dot}`} />}
+          <span className="text-[9px] text-gray-400">{rep.text}</span>
+          {listing.meetup_location && (
+            <span className="text-[9px] text-gray-300 truncate">• 📍{listing.meetup_location}</span>
+          )}
+        </div>
+      </div>
+      {listing.type === 'sell' && (
+        <Link href={`/offer/${listing.id}`}
+          className="shrink-0 px-2.5 py-1.5 bg-blue-600 text-white text-[10px] font-bold rounded-lg hover:bg-blue-700 transition">
+          สนใจ →
+        </Link>
+      )}
+    </div>
+  )
+}
+
+function OrderRow({
+  rowKey, price, items, side, isHidden, expandedKey, setExpandedKey,
+}: {
+  rowKey: string
+  price?: number
+  items: any[]
+  side: 'buy' | 'sell'
+  isHidden?: boolean
+  expandedKey: string | null
+  setExpandedKey: (k: string | null) => void
+}) {
+  const open = expandedKey === rowKey
+  const isBuy = side === 'buy'
+  return (
+    <div className="rounded-xl overflow-hidden border border-gray-100 bg-white">
+      <button
+        onClick={() => setExpandedKey(open ? null : rowKey)}
+        className={`w-full px-3 py-2 flex items-center justify-between text-left transition
+          ${isBuy ? 'bg-blue-50 hover:bg-blue-100' : 'bg-emerald-50 hover:bg-emerald-100'}`}
+      >
+        <span className={`font-bold text-sm ${isBuy ? 'text-blue-700' : 'text-emerald-700'}`}>
+          {isHidden ? '🔒 ราคาซ่อน' : `฿${price?.toLocaleString()}`}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white
+            ${isBuy ? 'bg-blue-500' : 'bg-emerald-500'}`}>
+            {items.length}
+          </span>
+          <svg
+            className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}
+              ${isBuy ? 'text-blue-400' : 'text-emerald-400'}`}
+            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+      </button>
+      {open && (
+        <div>
+          {items.map(item => <UserRow key={item.id} listing={item} />)}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── Main page ───────────────────────────────────────────────────────────────
+
+function EventOrderBook() {
+  const searchParams = useSearchParams()
+  const id = searchParams.get('id')
+  const supabase = createClient()
+
+  const [event, setEvent] = useState<any>(null)
+  const [listings, setListings] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [activeDistance, setActiveDistance] = useState('')
+  const [expandedKey, setExpandedKey] = useState<string | null>(null)
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
+
+  const fetchData = useCallback(async () => {
+    if (!id) return
+
+    const [evRes, listRes, pendingRes] = await Promise.all([
+      supabase.from('events').select('*').eq('id', id).single(),
+      supabase.from('listings')
+        .select('*, users ( id, display_name, avatar_url )')
+        .eq('event_id', id)
+        .eq('status', 'waiting')
+        .order('created_at', { ascending: false }),
+      supabase.from('offers').select('listing_id').eq('status', 'pending'),
+    ])
+
+    if (evRes.data) setEvent(evRes.data)
+
+    const pendingIds = new Set((pendingRes.data || []).map((o: any) => o.listing_id))
+
+    const rawListings = listRes.data || []
+
+    // Fetch user_stats in batch
+    const userIds = [...new Set(rawListings.map((l: any) => l.user_id))]
+    let statsMap: Record<string, any> = {}
+    if (userIds.length > 0) {
+      const { data: statsData } = await supabase
+        .from('user_stats').select('*').in('user_id', userIds)
+      statsData?.forEach((s: any) => { statsMap[s.user_id] = s })
+    }
+
+    // Filter: hide sell listings that already have a pending offer
+    const filtered = rawListings
+      .filter((l: any) => !(l.type === 'sell' && pendingIds.has(l.id)))
+      .map((l: any) => ({ ...l, _stats: statsMap[l.user_id] || null }))
+
+    setListings(filtered)
+    setLastRefresh(new Date())
+    setLoading(false)
+  }, [id])
+
+  // Initial load + 15-second polling
+  useEffect(() => {
+    fetchData()
+    const interval = setInterval(fetchData, 15000)
+    return () => clearInterval(interval)
+  }, [fetchData])
+
+  // Auto-select first distance
+  useEffect(() => {
+    if (activeDistance) return
+    const distances = event?.available_distances?.length > 0
+      ? event.available_distances
+      : [...new Set(listings.map((l: any) => l.distance))].sort()
+    if (distances.length > 0) setActiveDistance(distances[0])
+  }, [event, listings, activeDistance])
+
   if (!id) return <div className="p-8 text-center text-gray-400">ไม่พบงานวิ่ง</div>
 
-  const supabase = await createClient()
+  if (loading) return (
+    <div className="pb-24">
+      <Header title="Order Book" showBack />
+      <div className="p-4 flex items-center justify-center min-h-[50vh]">
+        <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+      </div>
+    </div>
+  )
 
-  const { data: event } = await supabase
-    .from('events')
-    .select('*')
-    .eq('id', id)
-    .single()
+  if (!event) return (
+    <div className="pb-24">
+      <Header title="ไม่พบงานวิ่ง" showBack />
+      <div className="p-8 text-center text-gray-400">ไม่พบงานวิ่ง</div>
+    </div>
+  )
 
-  if (!event) return <div className="p-8 text-center text-gray-400">ไม่พบงานวิ่ง</div>
+  const allDistances: string[] = event.available_distances?.length > 0
+    ? event.available_distances
+    : [...new Set(listings.map((l: any) => l.distance))].sort() as string[]
 
-  // Fetch listings for this event
-  const { data: listings } = await supabase
-    .from('listings')
-    .select('*, users ( display_name )')
-    .eq('event_id', id)
-    .eq('status', 'waiting')
-    .order('created_at', { ascending: false })
+  const dist = listings.filter((l: any) => l.distance === activeDistance)
+  const sells = dist.filter((l: any) => l.type === 'sell')
+  const buys  = dist.filter((l: any) => l.type === 'buy')
 
-  const thaiDate = new Date(event.event_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })
-  const sellCount = listings?.filter(l => l.type === 'sell').length || 0
-  const buyCount = listings?.filter(l => l.type === 'buy').length || 0
+  // SELL order book: hidden first, then open ascending by price
+  const sellHidden = sells.filter((l: any) => l.price_mode === 'hidden')
+  const sellGroups: Record<number, any[]> = {}
+  sells.filter((l: any) => l.price_mode === 'open').forEach((l: any) => {
+    const p = l.asking_price
+    if (!sellGroups[p]) sellGroups[p] = []
+    sellGroups[p].push(l)
+  })
+  const sellRows = Object.entries(sellGroups)
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([price, items]) => ({ price: Number(price), items }))
+
+  // BUY order book: hidden first, then open descending by price
+  const buyHidden = buys.filter((l: any) => l.price_mode === 'hidden')
+  const buyGroups: Record<number, any[]> = {}
+  buys.filter((l: any) => l.price_mode === 'open').forEach((l: any) => {
+    const p = l.asking_price
+    if (!buyGroups[p]) buyGroups[p] = []
+    buyGroups[p].push(l)
+  })
+  const buyRows = Object.entries(buyGroups)
+    .sort(([a], [b]) => Number(b) - Number(a))
+    .map(([price, items]) => ({ price: Number(price), items }))
+
+  const thaiDate = new Date(event.event_date).toLocaleDateString('th-TH', {
+    day: 'numeric', month: 'long', year: 'numeric',
+  })
 
   return (
     <div className="pb-24">
       <Header title={event.name} showBack />
       <div className="p-4 space-y-4">
-        {/* Event Info */}
+
+        {/* Event header */}
         <div className="bg-white rounded-2xl p-4 shadow-sm">
-          <h2 className="text-lg font-bold text-gray-800">{event.name}</h2>
+          <h2 className="font-bold text-gray-800">{event.name}</h2>
           {event.name_en && <p className="text-xs text-gray-400">{event.name_en}</p>}
           <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-1">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
             <span>{thaiDate}</span><span>•</span><span>{event.province}</span>
           </div>
           {event.venue && <div className="text-xs text-gray-300 mt-0.5">{event.venue}</div>}
-          <div className="flex gap-2 mt-3">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">ขาย {sellCount}</span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">ซื้อ {buyCount}</span>
-          </div>
-          {event.available_distances && (
-            <div className="text-xs text-gray-300 mt-2">ระยะ: {event.available_distances.join(' • ')}</div>
+          {lastRefresh && (
+            <div className="text-[10px] text-gray-300 mt-2 flex items-center gap-1">
+              <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
+              live · อัปเดต {lastRefresh.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+            </div>
           )}
         </div>
 
-        {/* Listings */}
-        {(!listings || listings.length === 0) ? (
-          <div className="text-center py-12">
-            <div className="text-4xl mb-3">📭</div>
-            <div className="text-gray-500 text-sm">ยังไม่มีประกาศสำหรับงานนี้</div>
-            <Link href="/create" className="inline-block mt-3 bg-blue-600 text-white px-6 py-2 rounded-xl text-sm font-semibold">ลงบิบ</Link>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {listings.map((l: any) => {
-              const includes: string[] = []
-              if (l.includes_bib) includes.push(`บิบ${l.bib_gender ? ` (${l.bib_gender})` : ''}`)
-              if (l.includes_shirt) includes.push(`เสื้อ${l.shirt_size ? ` ${l.shirt_size}` : ''}`)
-              if (l.includes_finisher_shirt) includes.push(`Finisher${l.finisher_shirt_size ? ` ${l.finisher_shirt_size}` : ''}`)
-              if (l.includes_medal) includes.push('เหรียญ')
-
-              return (
-                <div key={l.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-50">
-                  <div className="flex justify-between items-start mb-2">
-                    <div>
-                      <h3 className="font-bold text-gray-800 text-sm">{l.distance} • {l.type === 'sell' ? 'ขาย' : 'ซื้อ'}</h3>
-                      <div className="text-xs text-gray-400 mt-0.5">{l.users?.display_name}</div>
-                    </div>
-                    <div className="flex gap-1 flex-wrap justify-end max-w-[130px]">
-                      {includes.map(inc => <span key={inc} className="text-[10px] bg-gray-50 text-gray-500 px-1.5 py-0.5 rounded">{inc}</span>)}
-                    </div>
-                  </div>
-                  {l.meetup_location && (
-                    <div className="text-xs text-gray-400 mb-2">📍 นัดรับ: {l.meetup_location}</div>
-                  )}
-                  {l.note && <div className="text-xs text-gray-400 mb-2 italic">&quot;{l.note}&quot;</div>}
-                  <div className="flex items-center justify-between pt-3 border-t border-gray-50">
-                    {l.price_mode === 'open' ? (
-                      <div className="text-xl font-extrabold text-blue-600">฿{l.asking_price?.toLocaleString()}</div>
-                    ) : (
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">ราคาซ่อน</span>
-                    )}
-                    <div className="text-xs text-gray-300">{new Date(l.created_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}</div>
-                  </div>
-                </div>
-              )
-            })}
+        {/* Distance tabs */}
+        {allDistances.length > 1 && (
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {allDistances.map((d: string) => (
+              <button key={d} onClick={() => { setActiveDistance(d); setExpandedKey(null) }}
+                className={`px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition
+                  ${activeDistance === d
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'bg-white text-gray-500 border border-gray-100 hover:border-blue-200'}`}>
+                {d}
+              </button>
+            ))}
           </div>
         )}
+
+        {/* Order book */}
+        {activeDistance ? (
+          <div className="space-y-2">
+            {/* Column headers */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="bg-blue-600 text-white rounded-xl p-2.5 text-center">
+                <div className="font-bold text-sm">ตั้งรับ</div>
+                <div className="text-[10px] text-blue-200">BID · {buys.length} รายการ</div>
+              </div>
+              <div className="bg-emerald-600 text-white rounded-xl p-2.5 text-center">
+                <div className="font-bold text-sm">ปล่อยบิบ</div>
+                <div className="text-[10px] text-emerald-200">OFFER · {sells.length} รายการ</div>
+              </div>
+            </div>
+
+            {buys.length === 0 && sells.length === 0 ? (
+              <div className="text-center py-12">
+                <div className="text-4xl mb-3">📭</div>
+                <div className="text-gray-500 text-sm">ยังไม่มีประกาศสำหรับระยะ {activeDistance}</div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 items-start">
+                {/* BUY column */}
+                <div className="space-y-1.5">
+                  {buyHidden.length > 0 && (
+                    <OrderRow isHidden side="buy" items={buyHidden}
+                      rowKey="buy-hidden" expandedKey={expandedKey} setExpandedKey={setExpandedKey} />
+                  )}
+                  {buyRows.map(({ price, items }) => (
+                    <OrderRow key={`buy-${price}`} price={price} side="buy" items={items}
+                      rowKey={`buy-${price}`} expandedKey={expandedKey} setExpandedKey={setExpandedKey} />
+                  ))}
+                  {buys.length === 0 && (
+                    <div className="text-center py-8 text-xs text-gray-300">ยังไม่มีคนซื้อ</div>
+                  )}
+                </div>
+
+                {/* SELL column */}
+                <div className="space-y-1.5">
+                  {sellHidden.length > 0 && (
+                    <OrderRow isHidden side="sell" items={sellHidden}
+                      rowKey="sell-hidden" expandedKey={expandedKey} setExpandedKey={setExpandedKey} />
+                  )}
+                  {sellRows.map(({ price, items }) => (
+                    <OrderRow key={`sell-${price}`} price={price} side="sell" items={items}
+                      rowKey={`sell-${price}`} expandedKey={expandedKey} setExpandedKey={setExpandedKey} />
+                  ))}
+                  {sells.length === 0 && (
+                    <div className="text-center py-8 text-xs text-gray-300">ยังไม่มีคนขาย</div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="text-center py-8 text-gray-400 text-sm">เลือกระยะทางเพื่อดู Order Book</div>
+        )}
+
+        {/* CTA */}
+        <Link href={`/create?event=${id}${activeDistance ? `&distance=${activeDistance}` : ''}`}
+          className="block w-full py-3 text-center bg-blue-600 text-white rounded-xl font-semibold text-sm shadow-sm shadow-blue-600/20 hover:bg-blue-700 transition">
+          + ลงประกาศสำหรับงานนี้
+        </Link>
       </div>
     </div>
+  )
+}
+
+export default function EventPage() {
+  return (
+    <Suspense fallback={
+      <div className="pb-24">
+        <Header title="งานวิ่ง" showBack />
+        <div className="p-4 flex items-center justify-center min-h-[50vh]">
+          <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+        </div>
+      </div>
+    }>
+      <EventOrderBook />
+    </Suspense>
   )
 }

@@ -15,6 +15,12 @@ export default async function HomePage() {
     .gte('event_date', new Date().toISOString().split('T')[0])
     .order('event_date', { ascending: true })
 
+  // Fetch total accepted deals for social proof banner
+  const { count: completedDealsCount } = await supabase
+    .from('offers')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'accepted')
+
   // Fetch listing counts per event
   const { data: listingCounts } = await supabase
     .from('listings')
@@ -48,6 +54,18 @@ export default async function HomePage() {
             </Link>
           </div>
         </div>
+
+        {/* Completed deals social proof */}
+        {completedDealsCount != null && completedDealsCount > 0 && (
+          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl px-5 py-3 flex items-center gap-3">
+            <span className="text-2xl">🎉</span>
+            <div>
+              <span className="font-extrabold text-emerald-700 text-xl">{completedDealsCount}</span>
+              <span className="text-emerald-600 text-sm font-medium"> ดีลสำเร็จแล้ว</span>
+              <div className="text-[11px] text-emerald-500 mt-0.5">ผู้ใช้งานไว้วางใจปล่อยบิบผ่านแพลตฟอร์มนี้</div>
+            </div>
+          </div>
+        )}
 
         {/* Upcoming Events - from DB */}
         <div>

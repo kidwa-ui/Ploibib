@@ -19,6 +19,9 @@ export default function SearchPage() {
 
   async function fetchListings() {
     setLoading(true)
+    // Expire listings whose event has passed (fire-and-forget; safe to fail before migration is run)
+    supabase.rpc('expire_old_listings').then(() => {}).catch(() => {})
+
     const { data } = await supabase
       .from('listings')
       .select('*, events ( id, name, name_en, event_date, province, venue ), users ( display_name, avatar_url )')
