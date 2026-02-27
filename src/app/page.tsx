@@ -7,13 +7,19 @@ export const revalidate = 60 // revalidate every 60 seconds
 export default async function HomePage() {
   const supabase = await createClient()
 
-  // Fetch real events from Supabase
-  const { data: events } = await supabase
+  const today = new Date().toISOString().split('T')[0]
+  const next7Days = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+
+  // Fetch ALL upcoming events (for trending calculation)
+  const { data: allEvents } = await supabase
     .from('events')
     .select('*')
     .eq('is_active', true)
-    .gte('event_date', new Date().toISOString().split('T')[0])
+    .gte('event_date', today)
     .order('event_date', { ascending: true })
+
+  // Filter events in next 7 days (งานไฟลนก้น)
+  const urgentEvents = (allEvents || []).filter((ev: any) => ev.event_date <= next7Days)
 
   // Fetch total accepted deals for social proof banner
   const { count: completedDealsCount } = await supabase
@@ -33,6 +39,19 @@ export default async function HomePage() {
     if (!countMap[l.event_id]) countMap[l.event_id] = { sell: 0, buy: 0 }
     countMap[l.event_id][l.type as 'sell' | 'buy']++
   })
+
+  // Top 3 trending events by total listing activity
+  const trendingEvents = [...(allEvents || [])]
+    .filter(ev => {
+      const c = countMap[ev.id]
+      return c && (c.sell + c.buy) > 0
+    })
+    .sort((a, b) => {
+      const totalA = (countMap[a.id]?.sell || 0) + (countMap[a.id]?.buy || 0)
+      const totalB = (countMap[b.id]?.sell || 0) + (countMap[b.id]?.buy || 0)
+      return totalB - totalA
+    })
+    .slice(0, 3)
 
   return (
     <div className="pb-24">
@@ -67,29 +86,85 @@ export default async function HomePage() {
           </div>
         )}
 
-        {/* Upcoming Events - from DB */}
+        {/* Trending Events — top 3 most active */}
+        {trendingEvents.length > 0 && (
+          <div>
+            <div className="flex justify-between items-center mb-3">
+              <h2 className="font-bold text-gray-800">🔥 งานฮอตตอนนี้</h2>
+              <Link href="/search" className="text-xs text-blue-600 font-medium">ดูทั้งหมด →</Link>
+            </div>
+            <div className="space-y-2">
+              {trendingEvents.map((ev: any, idx: number) => {
+                const counts = countMap[ev.id] || { sell: 0, buy: 0 }
+                const total = counts.sell + counts.buy
+                const eventDate = new Date(ev.event_date).toLocaleDateString('th-TH', {
+                  day: 'numeric', month: 'short',
+                })
+                const rankColors = ['text-amber-500', 'text-gray-400', 'text-orange-400']
+                const rankBg = ['bg-amber-50 border-amber-100', 'bg-gray-50 border-gray-100', 'bg-orange-50 border-orange-100']
+                return (
+                  <Link key={ev.id} href={`/event?id=${ev.id}`}
+                    className={`flex items-center gap-3 bg-white rounded-2xl p-3.5 shadow-sm border ${rankBg[idx]} hover:shadow-md transition-all group`}>
+                    <div className={`text-2xl font-black w-8 text-center shrink-0 ${rankColors[idx]}`}>
+                      {idx + 1}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-bold text-gray-800 text-sm group-hover:text-blue-700 transition truncate">{ev.name}</h3>
+                      <div className="flex items-center gap-1.5 text-[11px] text-gray-400 mt-0.5">
+                        <span>{eventDate}</span>
+                        <span>•</span>
+                        <span>{ev.province}</span>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="text-base font-extrabold text-blue-600">{total}</div>
+                      <div className="text-[10px] text-gray-400">ประกาศ</div>
+                    </div>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Upcoming Events in 7 days — งานไฟลนก้น */}
         <div>
           <div className="flex justify-between items-center mb-3">
-            <h2 className="font-bold text-gray-800">งานไฟลนก้น 🏃</h2>
+            <div>
+              <h2 className="font-bold text-gray-800">งานไฟลนก้น 🏃</h2>
+              <p className="text-[11px] text-gray-400 mt-0.5">งานที่จะมาถึงใน 7 วันนี้</p>
+            </div>
+            <Link href="/search" className="text-xs text-blue-600 font-medium">งานทั้งหมด →</Link>
           </div>
 
-          {(!events || events.length === 0) ? (
-            <div className="text-center text-gray-400 py-8 text-sm">ยังไม่มีงานวิ่งในระบบ</div>
+          {(!urgentEvents || urgentEvents.length === 0) ? (
+            <div className="text-center text-gray-400 py-8 text-sm bg-gray-50 rounded-2xl">
+              <div className="text-3xl mb-2">📅</div>
+              ไม่มีงานในอีก 7 วันข้างหน้า
+            </div>
           ) : (
             <div className="space-y-3">
-              {events.map((ev: any) => {
+              {urgentEvents.map((ev: any) => {
                 const counts = countMap[ev.id] || { sell: 0, buy: 0 }
                 const eventDate = new Date(ev.event_date)
                 const thaiDate = eventDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })
-                
+                const daysLeft = Math.ceil((eventDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+
                 return (
                   <Link key={ev.id} href={`/event?id=${ev.id}`}
                     className="block w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-50 text-left hover:shadow-md hover:border-blue-100 transition-all group">
                     <div className="flex justify-between items-start">
                       <div className="flex-1">
-                        <h3 className="font-bold text-gray-800 group-hover:text-blue-700 transition-colors">{ev.name}</h3>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-bold text-gray-800 group-hover:text-blue-700 transition-colors">{ev.name}</h3>
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${daysLeft <= 2 ? 'bg-red-100 text-red-600' : 'bg-orange-100 text-orange-600'}`}>
+                            {daysLeft <= 0 ? 'วันนี้!' : `อีก ${daysLeft} วัน`}
+                          </span>
+                        </div>
                         <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-1">
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
                           <span>{thaiDate}</span>
                           <span>•</span>
                           <span>{ev.province}</span>

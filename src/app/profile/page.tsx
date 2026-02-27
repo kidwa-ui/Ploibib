@@ -15,9 +15,15 @@ export default function ProfilePage() {
   const [user, setUser] = useState<any>(null)
   const [profile, setProfile] = useState<any>(null)
   const [stats, setStats] = useState<any>(null)
+  const [myListings, setMyListings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+
+  // Edit name
+  const [editingName, setEditingName] = useState(false)
+  const [nameInput, setNameInput] = useState('')
+  const [savingName, setSavingName] = useState(false)
 
   const load = useCallback(async () => {
     if (loaded.current) return
@@ -26,12 +32,23 @@ export default function ProfilePage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { setLoading(false); return }
       setUser(user)
-      const [pRes, sRes] = await Promise.all([
+      const [pRes, sRes, lRes] = await Promise.all([
         supabase.from('users').select('*').eq('id', user.id).single(),
-        supabase.from('user_stats').select('*').eq('user_id', user.id).single()
+        supabase.from('user_stats').select('*').eq('user_id', user.id).single(),
+        supabase.from('listings')
+          .select('*, events(name, event_date, province)')
+          .eq('user_id', user.id)
+          .eq('status', 'waiting')
+          .order('created_at', { ascending: false })
+          .limit(5),
       ])
-      if (pRes.data) { setProfile(pRes.data); if (pRes.data.avatar_url) setAvatarUrl(pRes.data.avatar_url) }
+      if (pRes.data) {
+        setProfile(pRes.data)
+        if (pRes.data.avatar_url) setAvatarUrl(pRes.data.avatar_url)
+        setNameInput(pRes.data.display_name || '')
+      }
       if (sRes.data) setStats(sRes.data)
+      if (lRes.data) setMyListings(lRes.data)
     } catch (e) { console.error(e) }
     setLoading(false)
   }, [])
@@ -55,10 +72,21 @@ export default function ProfilePage() {
     setUploading(false)
   }
 
+  const handleSaveName = async () => {
+    if (!nameInput.trim() || !user) return
+    setSavingName(true)
+    await Promise.all([
+      supabase.from('users').update({ display_name: nameInput.trim() }).eq('id', user.id),
+      supabase.auth.updateUser({ data: { display_name: nameInput.trim() } }),
+    ])
+    setProfile((p: any) => ({ ...p, display_name: nameInput.trim() }))
+    setSavingName(false)
+    setEditingName(false)
+  }
+
   const handleLogout = async () => {
     await supabase.auth.signOut()
-    router.push('/')
-    router.refresh()
+    window.location.href = '/'
   }
 
   if (loading) return (
@@ -94,6 +122,8 @@ export default function ProfilePage() {
   return (
     <div className="pb-24"><Header title="โปรไฟล์" />
       <div className="p-4 space-y-4">
+
+        {/* Avatar + Name */}
         <div className="bg-white rounded-2xl p-6 shadow-sm text-center">
           <div className="relative inline-block mb-3">
             <div onClick={() => fileInputRef.current?.click()} className="w-24 h-24 rounded-full overflow-hidden bg-blue-50 flex items-center justify-center cursor-pointer group relative">
@@ -108,34 +138,164 @@ export default function ProfilePage() {
             </button>
             <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleAvatarUpload} className="hidden" />
           </div>
-          <h2 className="text-lg font-bold text-gray-800">{displayName}</h2>
+
+          {/* Name with edit */}
+          {editingName ? (
+            <div className="flex items-center gap-2 justify-center mb-1">
+              <input
+                type="text"
+                value={nameInput}
+                onChange={e => setNameInput(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') handleSaveName(); if (e.key === 'Escape') setEditingName(false) }}
+                autoFocus
+                className="border border-blue-300 rounded-lg px-3 py-1.5 text-sm font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-200 text-center w-40"
+              />
+              <button onClick={handleSaveName} disabled={savingName || !nameInput.trim()} className="text-xs bg-blue-600 text-white px-2.5 py-1.5 rounded-lg disabled:opacity-50">
+                {savingName ? '...' : 'บันทึก'}
+              </button>
+              <button onClick={() => setEditingName(false)} className="text-xs text-gray-400 px-2 py-1.5">ยกเลิก</button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center gap-1.5 mb-1">
+              <h2 className="text-lg font-bold text-gray-800">{displayName}</h2>
+              <button onClick={() => { setNameInput(displayName); setEditingName(true) }} className="text-gray-300 hover:text-blue-500 transition">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </button>
+            </div>
+          )}
+
           <p className="text-gray-400 text-xs">{user.email}</p>
           <p className="text-gray-300 text-[10px] mt-0.5">สมาชิกตั้งแต่ {memberSince}</p>
+
           <div className="flex justify-center gap-1 my-2">
             {[1,2,3,4,5].map(i => <svg key={i} className={`w-4 h-4 ${avgRating && i <= Math.round(parseFloat(avgRating)) ? 'text-amber-400 fill-amber-400' : 'text-gray-200 fill-gray-200'}`} viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>)}
             <span className="text-xs text-gray-400 ml-1">{avgRating ? `${avgRating} (${stats?.rating_count} รีวิว)` : 'ยังไม่มีรีวิว'}</span>
           </div>
+
           <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${rep.cls}`}>
             {repLevel !== 'new' && <span className={`w-1.5 h-1.5 rounded-full ${repLevel === 'highly_trusted' ? 'bg-emerald-500' : 'bg-blue-500'}`} />}
             {rep.text}
           </span>
         </div>
 
+        {/* Stats */}
         <div className="bg-white rounded-2xl p-4 shadow-sm">
-          <h3 className="font-bold text-sm mb-3">สถิติ</h3>
+          <h3 className="font-bold text-sm mb-3 text-gray-700">สถิติ</h3>
           <div className="grid grid-cols-3 gap-4 text-center">
-            <div><div className="text-2xl font-extrabold text-blue-600">{stats?.completed_deals || 0}</div><div className="text-[10px] text-gray-400">ดีลสำเร็จ</div></div>
-            <div><div className="text-2xl font-extrabold text-gray-300">{stats?.cancelled_deals || 0}</div><div className="text-[10px] text-gray-400">ยกเลิก</div></div>
-            <div><div className="text-2xl font-extrabold text-emerald-500">{repScore}</div><div className="text-[10px] text-gray-400">คะแนน</div></div>
+            <div>
+              <div className="text-2xl font-extrabold text-blue-600">{stats?.completed_deals || 0}</div>
+              <div className="text-[10px] text-gray-400 mt-0.5">ดีลสำเร็จ</div>
+            </div>
+            <div>
+              <div className="text-2xl font-extrabold text-gray-300">{stats?.cancelled_deals || 0}</div>
+              <div className="text-[10px] text-gray-400 mt-0.5">ยกเลิก</div>
+            </div>
+            <div>
+              <div className="text-2xl font-extrabold text-emerald-500">{repScore}</div>
+              <div className="text-[10px] text-gray-400 mt-0.5">คะแนน</div>
+            </div>
+          </div>
+          {/* Progress bar */}
+          <div className="mt-3">
+            <div className="flex justify-between text-[10px] text-gray-400 mb-1">
+              <span>ความน่าเชื่อถือ</span>
+              <span>{repScore}/100</span>
+            </div>
+            <div className="w-full bg-gray-100 rounded-full h-1.5">
+              <div
+                className={`h-1.5 rounded-full transition-all ${repScore >= 81 ? 'bg-emerald-500' : repScore >= 56 ? 'bg-blue-500' : 'bg-gray-300'}`}
+                style={{ width: `${repScore}%` }}
+              />
+            </div>
           </div>
         </div>
 
+        {/* Active listings */}
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-          <Link href="/matches" className="w-full p-4 text-left flex justify-between items-center hover:bg-gray-50 transition text-sm border-b border-gray-50"><span>📋 ประกาศของฉัน</span><span className="text-gray-300">→</span></Link>
-          <Link href="/search" className="w-full p-4 text-left flex justify-between items-center hover:bg-gray-50 transition text-sm"><span>🔍 หาบิบ</span><span className="text-gray-300">→</span></Link>
+          <div className="flex justify-between items-center p-4 border-b border-gray-50">
+            <h3 className="font-bold text-sm text-gray-700">ประกาศที่กำลังลงอยู่</h3>
+            <Link href="/matches" className="text-xs text-blue-600 font-medium">ดูทั้งหมด →</Link>
+          </div>
+          {myListings.length === 0 ? (
+            <div className="p-6 text-center">
+              <div className="text-3xl mb-2">📭</div>
+              <p className="text-sm text-gray-400">ยังไม่มีประกาศที่ active</p>
+              <Link href="/create" className="inline-block mt-3 bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-semibold">
+                + ลงประกาศใหม่
+              </Link>
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-50">
+              {myListings.map((l: any) => {
+                const ev = l.events
+                const eventDate = ev?.event_date
+                  ? new Date(ev.event_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })
+                  : ''
+                return (
+                  <div key={l.id} className="p-3.5 flex items-center gap-3">
+                    <div className={`w-2 h-2 rounded-full shrink-0 ${l.type === 'sell' ? 'bg-emerald-400' : 'bg-blue-400'}`} />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-gray-800 truncate">{ev?.name || 'งานวิ่ง'}</div>
+                      <div className="text-xs text-gray-400">{l.distance} • {eventDate} • {l.type === 'sell' ? '📤 ขาย' : '🔍 หาซื้อ'}</div>
+                    </div>
+                    {l.price_mode === 'open' && l.asking_price && (
+                      <div className="text-sm font-bold text-blue-600 shrink-0">฿{l.asking_price.toLocaleString()}</div>
+                    )}
+                    {l.price_mode === 'hidden' && (
+                      <div className="text-xs text-gray-400 shrink-0">🔒 ซ่อน</div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
 
-        <button onClick={handleLogout} className="w-full py-3 rounded-xl border border-red-200 text-red-400 font-semibold text-sm hover:bg-red-50 transition">ออกจากระบบ</button>
+        {/* Quick links */}
+        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+          <Link href="/matches" className="w-full p-4 text-left flex justify-between items-center hover:bg-gray-50 transition text-sm border-b border-gray-50">
+            <span className="flex items-center gap-2"><span>🤝</span><span>ข้อเสนอและการแมช</span></span>
+            <span className="text-gray-300">→</span>
+          </Link>
+          <Link href="/search" className="w-full p-4 text-left flex justify-between items-center hover:bg-gray-50 transition text-sm border-b border-gray-50">
+            <span className="flex items-center gap-2"><span>🔍</span><span>หาบิบ</span></span>
+            <span className="text-gray-300">→</span>
+          </Link>
+          <Link href="/create" className="w-full p-4 text-left flex justify-between items-center hover:bg-gray-50 transition text-sm">
+            <span className="flex items-center gap-2"><span>📤</span><span>ลงประกาศใหม่</span></span>
+            <span className="text-gray-300">→</span>
+          </Link>
+        </div>
+
+        {/* How reputation works */}
+        <div className="bg-blue-50 rounded-2xl p-4">
+          <h3 className="font-bold text-sm text-blue-800 mb-2">คะแนนความน่าเชื่อถือคำนวณอย่างไร?</h3>
+          <div className="space-y-1.5 text-xs text-blue-700">
+            <div className="flex items-center gap-2">
+              <span className="text-emerald-600 font-bold">+5</span>
+              <span>ต่อดีลสำเร็จ</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-red-500 font-bold">-15</span>
+              <span>ต่อการยกเลิก</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-red-500 font-bold">-10</span>
+              <span>ต่อการไม่ตอบกลับ</span>
+            </div>
+          </div>
+          <div className="mt-2 pt-2 border-t border-blue-100 text-[11px] text-blue-600 space-y-0.5">
+            <div>🩶 0-55 คะแนน = ใหม่</div>
+            <div>💙 56-80 คะแนน = Trusted</div>
+            <div>💚 81+ คะแนน = Highly Trusted</div>
+          </div>
+        </div>
+
+        <button onClick={handleLogout} className="w-full py-3 rounded-xl border border-red-200 text-red-400 font-semibold text-sm hover:bg-red-50 transition">
+          ออกจากระบบ
+        </button>
       </div>
     </div>
   )
