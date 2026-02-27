@@ -19,6 +19,15 @@ export default function MatchesPage() {
   const [listings, setListings] = useState<any[]>([])
   const [processing, setProcessing] = useState<string | null>(null)
 
+  // Review modal state
+  const [reviewingOffer, setReviewingOffer] = useState<any>(null)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+  const [submittingReview, setSubmittingReview] = useState(false)
+
+  // Track which offers already have reviews from this user
+  const [myReviews, setMyReviews] = useState<Set<string>>(new Set())
+
   const load = useCallback(async () => {
     if (loaded.current) return
     loaded.current = true
@@ -28,7 +37,7 @@ export default function MatchesPage() {
     setUser(user)
 
     // Fetch all in parallel
-    const [inRes, outRes, listRes] = await Promise.all([
+    const [inRes, outRes, listRes, reviewRes] = await Promise.all([
       supabase.from('offers')
         .select('*, listings ( *, events ( name, event_date, province ) ), users:buyer_id ( display_name, avatar_url, email, phone )')
         .eq('seller_id', user.id)
@@ -40,12 +49,16 @@ export default function MatchesPage() {
       supabase.from('listings')
         .select('*, events ( name, event_date, province )')
         .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
+        .order('created_at', { ascending: false }),
+      supabase.from('reviews')
+        .select('offer_id')
+        .eq('reviewer_id', user.id),
     ])
 
     setIncomingOffers(inRes.data || [])
     setOutgoingOffers(outRes.data || [])
     setListings(listRes.data || [])
+    setMyReviews(new Set((reviewRes.data || []).map((r: any) => r.offer_id)))
 
     // Auto-select tab
     if ((inRes.data || []).some(o => o.status === 'pending')) {
@@ -67,11 +80,48 @@ export default function MatchesPage() {
       status: action,
       seller_response_at: new Date().toISOString()
     }).eq('id', offerId)
-
-    // Refresh
     loaded.current = false
     load()
     setProcessing(null)
+  }
+
+  const handleConfirm = async (offerId: string, role: 'buyer' | 'seller') => {
+    setProcessing(offerId)
+    const field = role === 'buyer' ? 'buyer_confirmed' : 'seller_confirmed'
+    await supabase.from('offers').update({ [field]: true }).eq('id', offerId)
+    loaded.current = false
+    load()
+    setProcessing(null)
+  }
+
+  const handleReportNoShow = async (offerId: string, reportedUserId: string) => {
+    if (!confirm('คุณแน่ใจหรือไม่ว่าต้องการรายงานอีกฝ่ายว่าไม่มาตามนัด? การกระทำนี้จะส่งผลต่อคะแนนความน่าเชื่อถือของอีกฝ่าย')) return
+    setProcessing(offerId)
+    await supabase.rpc('report_no_show', { offer_id_param: offerId, reported_user_id: reportedUserId })
+    loaded.current = false
+    load()
+    setProcessing(null)
+  }
+
+  const handleSubmitReview = async () => {
+    if (!reviewingOffer || !user) return
+    setSubmittingReview(true)
+    const isIncoming = reviewingOffer.seller_id === user.id
+    const reviewedId = isIncoming ? reviewingOffer.buyer_id : reviewingOffer.seller_id
+
+    await supabase.from('reviews').insert({
+      offer_id: reviewingOffer.id,
+      reviewer_id: user.id,
+      reviewed_id: reviewedId,
+      rating: reviewRating,
+      comment: reviewComment.trim() || null,
+    })
+
+    setMyReviews(prev => new Set([...prev, reviewingOffer.id]))
+    setReviewingOffer(null)
+    setReviewRating(5)
+    setReviewComment('')
+    setSubmittingReview(false)
   }
 
   const pendingCount = incomingOffers.filter(o => o.status === 'pending').length
@@ -87,11 +137,21 @@ export default function MatchesPage() {
   const statusColors: Record<string, { bg: string; text: string; label: string }> = {
     pending: { bg: 'bg-amber-50', text: 'text-amber-700', label: 'รอตอบรับ' },
     accepted: { bg: 'bg-emerald-50', text: 'text-emerald-700', label: 'ตอบรับแล้ว' },
+    completed: { bg: 'bg-blue-50', text: 'text-blue-700', label: 'ดีลสำเร็จ' },
     rejected: { bg: 'bg-red-50', text: 'text-red-700', label: 'ปฏิเสธ' },
     cancelled: { bg: 'bg-gray-50', text: 'text-gray-500', label: 'ยกเลิก' },
     waiting: { bg: 'bg-blue-50', text: 'text-blue-700', label: 'เปิดอยู่' },
     matched: { bg: 'bg-emerald-50', text: 'text-emerald-700', label: 'จับคู่แล้ว' },
-    completed: { bg: 'bg-gray-50', text: 'text-gray-700', label: 'เสร็จสิ้น' },
+  }
+
+  // Helper to check if chat is still open
+  const isChatOpen = (offer: any) => {
+    if (offer.status !== 'accepted' && offer.status !== 'completed') return false
+    if (offer.completed_at) {
+      const expiry = new Date(offer.completed_at).getTime() + 2 * 24 * 60 * 60 * 1000
+      return Date.now() < expiry
+    }
+    return true
   }
 
   return (
@@ -132,6 +192,8 @@ export default function MatchesPage() {
               const buyer = offer.users
               const s = statusColors[offer.status] || statusColors.pending
               const timeAgo = getTimeAgo(offer.created_at)
+              const chatOpen = isChatOpen(offer)
+              const hasReviewed = myReviews.has(offer.id)
 
               return (
                 <div key={offer.id} className={`bg-white rounded-2xl p-4 shadow-sm border ${offer.status === 'pending' ? 'border-amber-200' : 'border-gray-50'}`}>
@@ -183,21 +245,81 @@ export default function MatchesPage() {
                     </div>
                   )}
 
+                  {/* Accepted — deal flow */}
                   {offer.status === 'accepted' && (
-                    <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 space-y-1.5">
-                      <div className="font-semibold text-center">✅ ตอบรับแล้ว — ติดต่อผู้ซื้อได้เลย</div>
-                      {buyer?.email && (
-                        <div className="flex items-center gap-2 text-xs">
-                          <span>📧</span>
-                          <a href={`mailto:${buyer.email}`} className="underline underline-offset-2">{buyer.email}</a>
-                        </div>
-                      )}
-                      {buyer?.phone && (
-                        <div className="flex items-center gap-2 text-xs">
-                          <span>📞</span>
-                          <a href={`tel:${buyer.phone}`} className="underline underline-offset-2">{buyer.phone}</a>
-                        </div>
-                      )}
+                    <div className="space-y-3">
+                      <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 space-y-1.5">
+                        <div className="font-semibold text-center">✅ ตอบรับแล้ว — ติดต่อผู้ซื้อได้เลย</div>
+                        {buyer?.email && (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span>📧</span>
+                            <a href={`mailto:${buyer.email}`} className="underline underline-offset-2">{buyer.email}</a>
+                          </div>
+                        )}
+                        {buyer?.phone && (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span>📞</span>
+                            <a href={`tel:${buyer.phone}`} className="underline underline-offset-2">{buyer.phone}</a>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Chat + Confirm + Report */}
+                      <div className="flex gap-2">
+                        {chatOpen && (
+                          <Link href={`/chat/${offer.id}`}
+                            className="flex-1 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold text-center hover:bg-blue-700 transition">
+                            💬 แชท
+                          </Link>
+                        )}
+                        {!offer.seller_confirmed ? (
+                          <button onClick={() => handleConfirm(offer.id, 'seller')}
+                            disabled={processing === offer.id}
+                            className="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition disabled:opacity-50">
+                            {processing === offer.id ? '...' : '✓ ยืนยันส่งมอบแล้ว'}
+                          </button>
+                        ) : (
+                          <div className="flex-1 py-2.5 bg-emerald-50 text-emerald-600 rounded-xl text-sm font-semibold text-center">
+                            ✓ คุณยืนยันแล้ว
+                            {!offer.buyer_confirmed && <div className="text-[10px] text-emerald-400 font-normal">รอผู้ซื้อยืนยัน</div>}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Report no-show */}
+                      <button onClick={() => handleReportNoShow(offer.id, offer.buyer_id)}
+                        disabled={processing === offer.id}
+                        className="w-full py-2 text-xs text-red-400 hover:text-red-600 transition">
+                        ⚠️ รายงานผู้ซื้อไม่มาตามนัด
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Completed — rate & review */}
+                  {offer.status === 'completed' && (
+                    <div className="space-y-3">
+                      <div className="bg-blue-50 rounded-xl p-3 text-center">
+                        <div className="text-sm font-semibold text-blue-700">🎉 ดีลสำเร็จ!</div>
+                        <div className="text-[11px] text-blue-500 mt-0.5">ทั้งสองฝ่ายยืนยันเรียบร้อย</div>
+                      </div>
+                      <div className="flex gap-2">
+                        {chatOpen && (
+                          <Link href={`/chat/${offer.id}`}
+                            className="flex-1 py-2.5 bg-gray-100 text-gray-600 rounded-xl text-sm font-semibold text-center hover:bg-gray-200 transition">
+                            💬 แชท
+                          </Link>
+                        )}
+                        {!hasReviewed ? (
+                          <button onClick={() => { setReviewingOffer(offer); setReviewRating(5); setReviewComment('') }}
+                            className="flex-1 py-2.5 bg-amber-500 text-white rounded-xl text-sm font-semibold hover:bg-amber-600 transition">
+                            ⭐ ให้คะแนน & รีวิว
+                          </button>
+                        ) : (
+                          <div className="flex-1 py-2.5 bg-amber-50 text-amber-600 rounded-xl text-sm font-semibold text-center">
+                            ⭐ ให้คะแนนแล้ว
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -220,6 +342,8 @@ export default function MatchesPage() {
               const ev = listing?.events
               const seller = offer.users
               const s = statusColors[offer.status] || statusColors.pending
+              const chatOpen = isChatOpen(offer)
+              const hasReviewed = myReviews.has(offer.id)
 
               return (
                 <div key={offer.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-50">
@@ -243,23 +367,83 @@ export default function MatchesPage() {
                     <div className="text-2xl font-extrabold text-blue-600">฿{offer.offer_price?.toLocaleString()}</div>
                   </div>
 
+                  {/* Accepted — deal flow for buyer */}
                   {offer.status === 'accepted' && (
-                    <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 mt-3 space-y-1.5">
-                      <div className="font-semibold text-center">🎉 ผู้ขายตอบรับแล้ว! ติดต่อนัดรับได้เลย</div>
-                      {seller?.email && (
-                        <div className="flex items-center gap-2 text-xs">
-                          <span>📧</span>
-                          <a href={`mailto:${seller.email}`} className="underline underline-offset-2">{seller.email}</a>
-                        </div>
-                      )}
-                      {seller?.phone && (
-                        <div className="flex items-center gap-2 text-xs">
-                          <span>📞</span>
-                          <a href={`tel:${seller.phone}`} className="underline underline-offset-2">{seller.phone}</a>
-                        </div>
-                      )}
+                    <div className="space-y-3 mt-3">
+                      <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 space-y-1.5">
+                        <div className="font-semibold text-center">🎉 ผู้ขายตอบรับแล้ว! ติดต่อนัดรับได้เลย</div>
+                        {seller?.email && (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span>📧</span>
+                            <a href={`mailto:${seller.email}`} className="underline underline-offset-2">{seller.email}</a>
+                          </div>
+                        )}
+                        {seller?.phone && (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span>📞</span>
+                            <a href={`tel:${seller.phone}`} className="underline underline-offset-2">{seller.phone}</a>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex gap-2">
+                        {chatOpen && (
+                          <Link href={`/chat/${offer.id}`}
+                            className="flex-1 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold text-center hover:bg-blue-700 transition">
+                            💬 แชท
+                          </Link>
+                        )}
+                        {!offer.buyer_confirmed ? (
+                          <button onClick={() => handleConfirm(offer.id, 'buyer')}
+                            disabled={processing === offer.id}
+                            className="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition disabled:opacity-50">
+                            {processing === offer.id ? '...' : '✓ ยืนยันรับของแล้ว'}
+                          </button>
+                        ) : (
+                          <div className="flex-1 py-2.5 bg-emerald-50 text-emerald-600 rounded-xl text-sm font-semibold text-center">
+                            ✓ คุณยืนยันแล้ว
+                            {!offer.seller_confirmed && <div className="text-[10px] text-emerald-400 font-normal">รอผู้ขายยืนยัน</div>}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Report no-show */}
+                      <button onClick={() => handleReportNoShow(offer.id, offer.seller_id)}
+                        disabled={processing === offer.id}
+                        className="w-full py-2 text-xs text-red-400 hover:text-red-600 transition">
+                        ⚠️ รายงานผู้ขายไม่มาตามนัด / ไม่ส่งของ
+                      </button>
                     </div>
                   )}
+
+                  {/* Completed — rate & review */}
+                  {offer.status === 'completed' && (
+                    <div className="space-y-3 mt-3">
+                      <div className="bg-blue-50 rounded-xl p-3 text-center">
+                        <div className="text-sm font-semibold text-blue-700">🎉 ดีลสำเร็จ!</div>
+                        <div className="text-[11px] text-blue-500 mt-0.5">ทั้งสองฝ่ายยืนยันเรียบร้อย</div>
+                      </div>
+                      <div className="flex gap-2">
+                        {chatOpen && (
+                          <Link href={`/chat/${offer.id}`}
+                            className="flex-1 py-2.5 bg-gray-100 text-gray-600 rounded-xl text-sm font-semibold text-center hover:bg-gray-200 transition">
+                            💬 แชท
+                          </Link>
+                        )}
+                        {!hasReviewed ? (
+                          <button onClick={() => { setReviewingOffer(offer); setReviewRating(5); setReviewComment('') }}
+                            className="flex-1 py-2.5 bg-amber-500 text-white rounded-xl text-sm font-semibold hover:bg-amber-600 transition">
+                            ⭐ ให้คะแนน & รีวิว
+                          </button>
+                        ) : (
+                          <div className="flex-1 py-2.5 bg-amber-50 text-amber-600 rounded-xl text-sm font-semibold text-center">
+                            ⭐ ให้คะแนนแล้ว
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {offer.status === 'rejected' && (
                     <div className="bg-red-50 rounded-xl p-3 text-center text-sm text-red-600 mt-3">
                       ผู้ขายปฏิเสธข้อเสนอ
@@ -313,6 +497,57 @@ export default function MatchesPage() {
           </div>
         )}
       </div>
+
+      {/* Review Modal */}
+      {reviewingOffer && (
+        <div className="fixed inset-0 bg-black/50 z-[100] flex items-end justify-center" onClick={() => setReviewingOffer(null)}>
+          <div className="w-full max-w-md bg-white rounded-t-3xl p-6 space-y-4 animate-slide-up" onClick={e => e.stopPropagation()}>
+            <div className="text-center">
+              <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-4" />
+              <h3 className="text-lg font-bold text-gray-800">ให้คะแนน & รีวิว</h3>
+              <p className="text-xs text-gray-400 mt-1">ให้คะแนนอีกฝ่ายเพื่อสร้างชุมชนที่ดี</p>
+            </div>
+
+            {/* Star rating */}
+            <div className="flex justify-center gap-2">
+              {[1,2,3,4,5].map(star => (
+                <button key={star} onClick={() => setReviewRating(star)} className="transition transform hover:scale-110">
+                  <svg className={`w-10 h-10 ${star <= reviewRating ? 'text-amber-400 fill-amber-400' : 'text-gray-200 fill-gray-200'}`} viewBox="0 0 24 24">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                  </svg>
+                </button>
+              ))}
+            </div>
+            <div className="text-center text-sm text-gray-500">
+              {reviewRating === 1 && 'แย่มาก'}
+              {reviewRating === 2 && 'ไม่ค่อยดี'}
+              {reviewRating === 3 && 'ปานกลาง'}
+              {reviewRating === 4 && 'ดี'}
+              {reviewRating === 5 && 'ยอดเยี่ยม!'}
+            </div>
+
+            {/* Comment */}
+            <textarea
+              value={reviewComment}
+              onChange={e => setReviewComment(e.target.value)}
+              placeholder="เขียนรีวิว (ไม่บังคับ)..."
+              rows={3}
+              className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 resize-none"
+            />
+
+            <div className="flex gap-2">
+              <button onClick={() => setReviewingOffer(null)}
+                className="flex-1 py-3 border border-gray-200 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-50">
+                ยกเลิก
+              </button>
+              <button onClick={handleSubmitReview} disabled={submittingReview}
+                className="flex-1 py-3 bg-amber-500 text-white rounded-xl text-sm font-semibold hover:bg-amber-600 transition disabled:opacity-50">
+                {submittingReview ? 'กำลังส่ง...' : 'ส่งรีวิว'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -14,36 +14,32 @@ export default function PublicProfilePage() {
   const [profile, setProfile] = useState<any>(null)
   const [stats, setStats] = useState<any>(null)
   const [listings, setListings] = useState<any[]>([])
+  const [reviews, setReviews] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [showAllReviews, setShowAllReviews] = useState(false)
 
   useEffect(() => {
     async function load() {
-      // Fetch user profile
-      const { data: profileData } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', userId)
-        .single()
-      setProfile(profileData)
+      const [pRes, sRes, lRes, rRes] = await Promise.all([
+        supabase.from('users').select('*').eq('id', userId).single(),
+        supabase.from('user_stats').select('*').eq('user_id', userId).single(),
+        supabase.from('listings')
+          .select('*, events ( name, event_date, province )')
+          .eq('user_id', userId)
+          .eq('status', 'waiting')
+          .order('created_at', { ascending: false })
+          .limit(10),
+        supabase.from('reviews')
+          .select('*, reviewer:reviewer_id ( display_name, avatar_url )')
+          .eq('reviewed_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(20),
+      ])
 
-      // Fetch stats
-      const { data: statsData } = await supabase
-        .from('user_stats')
-        .select('*')
-        .eq('user_id', userId)
-        .single()
-      setStats(statsData)
-
-      // Fetch user's active listings
-      const { data: listingsData } = await supabase
-        .from('listings')
-        .select('*, events ( name, event_date, province )')
-        .eq('user_id', userId)
-        .eq('status', 'waiting')
-        .order('created_at', { ascending: false })
-        .limit(10)
-      setListings(listingsData || [])
-
+      if (pRes.data) setProfile(pRes.data)
+      if (sRes.data) setStats(sRes.data)
+      setListings(lRes.data || [])
+      setReviews(rRes.data || [])
       setLoading(false)
     }
     if (userId) load()
@@ -84,6 +80,8 @@ export default function PublicProfilePage() {
   const rep = repLabels[repLevel]
   const avgRating = stats && stats.rating_count > 0 ? (stats.total_rating_sum / stats.rating_count).toFixed(1) : null
   const memberSince = new Date(profile.created_at).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })
+
+  const visibleReviews = showAllReviews ? reviews : reviews.slice(0, 3)
 
   return (
     <div className="pb-24">
@@ -131,6 +129,79 @@ export default function PublicProfilePage() {
               <div className="text-[10px] text-gray-400">ตรงเวลา</div>
             </div>
           </div>
+          <div className="mt-3">
+            <div className="flex justify-between text-[10px] text-gray-400 mb-1">
+              <span>ความน่าเชื่อถือ</span>
+              <span>{repScore}/100</span>
+            </div>
+            <div className="w-full bg-gray-100 rounded-full h-1.5">
+              <div
+                className={`h-1.5 rounded-full transition-all ${repScore >= 81 ? 'bg-emerald-500' : repScore >= 56 ? 'bg-blue-500' : 'bg-gray-300'}`}
+                style={{ width: `${repScore}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Reviews Section */}
+        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-gray-50">
+            <h3 className="font-bold text-sm text-gray-700">
+              รีวิวจากผู้ใช้งาน ({reviews.length})
+            </h3>
+          </div>
+
+          {reviews.length === 0 ? (
+            <div className="p-6 text-center">
+              <div className="text-3xl mb-2">⭐</div>
+              <p className="text-sm text-gray-400">ยังไม่มีรีวิว</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-50">
+              {visibleReviews.map((review: any) => {
+                const reviewer = review.reviewer
+                const reviewDate = new Date(review.created_at).toLocaleDateString('th-TH', {
+                  day: 'numeric', month: 'short', year: 'numeric',
+                })
+                return (
+                  <div key={review.id} className="p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Link href={`/profile/${review.reviewer_id}`} className="shrink-0">
+                        {reviewer?.avatar_url ? (
+                          <img src={reviewer.avatar_url} alt="" className="w-7 h-7 rounded-full object-cover" />
+                        ) : (
+                          <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-xs">🏃</div>
+                        )}
+                      </Link>
+                      <div className="flex-1 min-w-0">
+                        <Link href={`/profile/${review.reviewer_id}`} className="text-xs font-semibold text-gray-800 hover:text-blue-600 truncate block">
+                          {reviewer?.display_name || 'ผู้ใช้'}
+                        </Link>
+                        <div className="text-[10px] text-gray-400">{reviewDate}</div>
+                      </div>
+                      <div className="flex gap-0.5 shrink-0">
+                        {[1,2,3,4,5].map(i => (
+                          <svg key={i} className={`w-3.5 h-3.5 ${i <= review.rating ? 'text-amber-400 fill-amber-400' : 'text-gray-200 fill-gray-200'}`} viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                          </svg>
+                        ))}
+                      </div>
+                    </div>
+                    {review.comment && (
+                      <p className="text-sm text-gray-600 leading-relaxed">{review.comment}</p>
+                    )}
+                  </div>
+                )
+              })}
+
+              {reviews.length > 3 && !showAllReviews && (
+                <button onClick={() => setShowAllReviews(true)}
+                  className="w-full p-3 text-center text-xs text-blue-600 font-semibold hover:bg-gray-50 transition">
+                  ดูรีวิวทั้งหมด ({reviews.length}) →
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Active Listings */}
