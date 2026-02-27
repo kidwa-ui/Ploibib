@@ -160,12 +160,13 @@ function EventOrderBook() {
     return () => clearInterval(interval)
   }, [fetchData])
 
-  // Auto-select first distance
+  // Auto-select first distance that actually has listings
   useEffect(() => {
     if (activeDistance) return
-    const distances = event?.available_distances?.length > 0
-      ? event.available_distances
-      : [...new Set(listings.map((l: any) => l.distance))].sort()
+    const distancesWithData = new Set(listings.map((l: any) => l.distance).filter(Boolean))
+    const distances: string[] = event?.available_distances?.length > 0
+      ? event.available_distances.filter((d: string) => distancesWithData.has(d))
+      : ([...distancesWithData].sort() as string[])
     if (distances.length > 0) setActiveDistance(distances[0])
   }, [event, listings, activeDistance])
 
@@ -187,9 +188,11 @@ function EventOrderBook() {
     </div>
   )
 
+  // Only show distances that have at least one listing
+  const distancesWithListings = new Set(listings.map((l: any) => l.distance).filter(Boolean))
   const allDistances: string[] = event.available_distances?.length > 0
-    ? event.available_distances
-    : [...new Set(listings.map((l: any) => l.distance))].sort() as string[]
+    ? event.available_distances.filter((d: string) => distancesWithListings.has(d))
+    : ([...distancesWithListings].sort() as string[])
 
   const dist = listings.filter((l: any) => l.distance === activeDistance)
   const sells = dist.filter((l: any) => l.type === 'sell')

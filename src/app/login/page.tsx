@@ -34,7 +34,7 @@ function LoginPage() {
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) { setError(error.message); setLoading(false); return }
     setSuccess(true)
-    setTimeout(() => { router.push(redirect); router.refresh() }, 800)
+    setTimeout(() => { window.location.href = redirect }, 1000)
   }
 
   const handleRegister = async () => {
@@ -48,7 +48,7 @@ function LoginPage() {
     const { error: loginError } = await supabase.auth.signInWithPassword({ email, password })
     if (!loginError) {
       setSuccess(true)
-      setTimeout(() => { router.push(redirect); router.refresh() }, 800)
+      setTimeout(() => { window.location.href = redirect }, 1000)
     }
     setLoading(false)
   }
