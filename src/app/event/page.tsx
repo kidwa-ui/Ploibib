@@ -52,6 +52,12 @@ function UserRow({ listing }: { listing: any }) {
           สนใจ →
         </Link>
       )}
+      {listing.type === 'buy' && (
+        <Link href={`/sell-offer/${listing.id}`}
+          className="shrink-0 px-2.5 py-1.5 bg-emerald-600 text-white text-[10px] font-bold rounded-lg hover:bg-emerald-700 transition">
+          เสนอขาย →
+        </Link>
+      )}
     </div>
   )
 }
@@ -114,6 +120,7 @@ function EventOrderBook() {
   const [activeDistance, setActiveDistance] = useState('')
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
+  const [pendingSellCount, setPendingSellCount] = useState(0)
 
   const fetchData = useCallback(async () => {
     if (!id) return
@@ -142,6 +149,10 @@ function EventOrderBook() {
         .from('user_stats').select('*').in('user_id', userIds)
       statsData?.forEach((s: any) => { statsMap[s.user_id] = s })
     }
+
+    // Count how many sell listings have pending offers (hidden from view)
+    const sellsWithPending = rawListings.filter((l: any) => l.type === 'sell' && pendingIds.has(l.id)).length
+    setPendingSellCount(sellsWithPending)
 
     // Filter: hide sell listings that already have a pending offer
     const filtered = rawListings
@@ -281,7 +292,24 @@ function EventOrderBook() {
               </div>
             </div>
 
-            {buys.length === 0 && sells.length === 0 ? (
+            {/* Info banner: all sell bibs have pending offers */}
+            {sells.length === 0 && pendingSellCount > 0 && (
+              <div className="bg-amber-50 border border-amber-100 rounded-xl p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <span className="text-xl shrink-0">💬</span>
+                  <div>
+                    <div className="text-sm font-semibold text-amber-800 mb-1">
+                      มีบิบอยู่นะ แต่กำลังมีคนยื่นข้อเสนออยู่!
+                    </div>
+                    <div className="text-xs text-amber-700 leading-relaxed">
+                      ขณะนี้มีผู้สนใจกำลังเจรจากับผู้ขายอยู่ {pendingSellCount} รายการ หากสนใจงานนี้ คุณสามารถลงตั้งรับ (BID) หรือปล่อยบิบรอไว้ได้เลย แล้วกลับมาเช็คใหม่ทีหลังนะ
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {buys.length === 0 && sells.length === 0 && pendingSellCount === 0 ? (
               <div className="text-center py-12">
                 <div className="text-4xl mb-3">📭</div>
                 <div className="text-gray-500 text-sm">ยังไม่มีประกาศสำหรับระยะ {activeDistance}</div>
