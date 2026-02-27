@@ -52,6 +52,12 @@ function UserRow({ listing }: { listing: any }) {
           สนใจ →
         </Link>
       )}
+      {listing.type === 'buy' && (
+        <Link href={`/sell-offer/${listing.id}`}
+          className="shrink-0 px-2.5 py-1.5 bg-emerald-600 text-white text-[10px] font-bold rounded-lg hover:bg-emerald-700 transition">
+          เสนอขาย →
+        </Link>
+      )}
     </div>
   )
 }

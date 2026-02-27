@@ -36,14 +36,16 @@ export default function MatchesPage() {
     if (!user) { router.push('/login?redirect=/matches'); return }
     setUser(user)
 
-    // Fetch all in parallel
-    const [inRes, outRes, listRes, reviewRes] = await Promise.all([
+    // Fetch all in parallel:
+    // asSellerRes: I am seller_id (I own sell listing OR I made sell-offer on buy listing)
+    // asBuyerRes:  I am buyer_id (I made offer on sell listing OR I own buy listing)
+    const [asSellerRes, asBuyerRes, listRes, reviewRes] = await Promise.all([
       supabase.from('offers')
-        .select('*, listings ( *, events ( name, event_date, province ) ), users:buyer_id ( display_name, avatar_url, email, phone )')
+        .select('*, listings ( id, type, distance, events ( name, event_date, province ) ), counterparty:buyer_id ( display_name, avatar_url, email, phone )')
         .eq('seller_id', user.id)
         .order('created_at', { ascending: false }),
       supabase.from('offers')
-        .select('*, listings ( *, events ( name, event_date, province ) ), users:seller_id ( display_name, avatar_url, email, phone )')
+        .select('*, listings ( id, type, distance, events ( name, event_date, province ) ), counterparty:seller_id ( display_name, avatar_url, email, phone )')
         .eq('buyer_id', user.id)
         .order('created_at', { ascending: false }),
       supabase.from('listings')
@@ -55,15 +57,40 @@ export default function MatchesPage() {
         .eq('reviewer_id', user.id),
     ])
 
-    setIncomingOffers(inRes.data || [])
-    setOutgoingOffers(outRes.data || [])
+    // Categorize:
+    // incoming = offers that need MY action (I'm the listing owner who must accept/reject)
+    //   → asSeller + listing.type='sell'  (buyers offered on MY sell listing)
+    //   → asBuyer  + listing.type='buy'   (sellers offered on MY buy listing)
+    // outgoing = offers I INITIATED (I'm the one who made the offer)
+    //   → asBuyer  + listing.type='sell'  (I offered to buy their sell listing)
+    //   → asSeller + listing.type='buy'   (I offered to sell to their buy listing)
+    const incoming = [
+      ...(asSellerRes.data || [])
+        .filter(o => o.listings?.type === 'sell')
+        .map(o => ({ ...o, _context: 'sell-listing-owner', _myConfirmField: 'seller' as const })),
+      ...(asBuyerRes.data || [])
+        .filter(o => o.listings?.type === 'buy')
+        .map(o => ({ ...o, _context: 'buy-listing-owner', _myConfirmField: 'buyer' as const })),
+    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+
+    const outgoing = [
+      ...(asBuyerRes.data || [])
+        .filter(o => o.listings?.type === 'sell')
+        .map(o => ({ ...o, _context: 'buyer', _myConfirmField: 'buyer' as const })),
+      ...(asSellerRes.data || [])
+        .filter(o => o.listings?.type === 'buy')
+        .map(o => ({ ...o, _context: 'seller', _myConfirmField: 'seller' as const })),
+    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+
+    setIncomingOffers(incoming)
+    setOutgoingOffers(outgoing)
     setListings(listRes.data || [])
     setMyReviews(new Set((reviewRes.data || []).map((r: any) => r.offer_id)))
 
     // Auto-select tab
-    if ((inRes.data || []).some(o => o.status === 'pending')) {
+    if (incoming.some(o => o.status === 'pending')) {
       setTab('incoming')
-    } else if ((outRes.data || []).length > 0) {
+    } else if (outgoing.length > 0) {
       setTab('outgoing')
     } else {
       setTab('listings')
@@ -78,16 +105,16 @@ export default function MatchesPage() {
     setProcessing(offerId)
     await supabase.from('offers').update({
       status: action,
-      seller_response_at: new Date().toISOString()
+      seller_response_at: new Date().toISOString(),
     }).eq('id', offerId)
     loaded.current = false
     load()
     setProcessing(null)
   }
 
-  const handleConfirm = async (offerId: string, role: 'buyer' | 'seller') => {
+  const handleConfirm = async (offerId: string, myConfirmField: 'buyer' | 'seller') => {
     setProcessing(offerId)
-    const field = role === 'buyer' ? 'buyer_confirmed' : 'seller_confirmed'
+    const field = myConfirmField === 'buyer' ? 'buyer_confirmed' : 'seller_confirmed'
     await supabase.from('offers').update({ [field]: true }).eq('id', offerId)
     loaded.current = false
     load()
@@ -189,7 +216,11 @@ export default function MatchesPage() {
             ) : incomingOffers.map(offer => {
               const listing = offer.listings
               const ev = listing?.events
-              const buyer = offer.users
+              const counterparty = offer.counterparty
+              const counterpartyId = offer._context === 'buy-listing-owner' ? offer.seller_id : offer.buyer_id
+              const myConfirmField = offer._myConfirmField as 'buyer' | 'seller'
+              const myConfirmed = myConfirmField === 'seller' ? offer.seller_confirmed : offer.buyer_confirmed
+              const otherConfirmed = myConfirmField === 'seller' ? offer.buyer_confirmed : offer.seller_confirmed
               const s = statusColors[offer.status] || statusColors.pending
               const timeAgo = getTimeAgo(offer.created_at)
               const chatOpen = isChatOpen(offer)
@@ -208,13 +239,15 @@ export default function MatchesPage() {
                   <div className="flex justify-between items-start mb-3">
                     <div>
                       <h3 className="font-bold text-sm text-gray-800">{ev?.name} • {listing?.distance}</h3>
-                      <Link href={`/profile/${offer.buyer_id}`} className="flex items-center gap-1.5 mt-1.5 group">
-                        {buyer?.avatar_url ? (
-                          <img src={buyer.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
+                      <Link href={`/profile/${counterpartyId}`} className="flex items-center gap-1.5 mt-1.5 group">
+                        {counterparty?.avatar_url ? (
+                          <img src={counterparty.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
                         ) : (
                           <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px]">🏃</div>
                         )}
-                        <span className="text-xs text-gray-500 group-hover:text-blue-600">{buyer?.display_name} ต้องการซื้อ</span>
+                        <span className="text-xs text-gray-500 group-hover:text-blue-600">
+                          {counterparty?.display_name} {offer._context === 'buy-listing-owner' ? 'ต้องการขาย' : 'ต้องการซื้อ'}
+                        </span>
                       </Link>
                     </div>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.bg} ${s.text}`}>{s.label}</span>
@@ -249,17 +282,17 @@ export default function MatchesPage() {
                   {offer.status === 'accepted' && (
                     <div className="space-y-3">
                       <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 space-y-1.5">
-                        <div className="font-semibold text-center">✅ ตอบรับแล้ว — ติดต่อผู้ซื้อได้เลย</div>
-                        {buyer?.email && (
+                        <div className="font-semibold text-center">✅ ตอบรับแล้ว — ติดต่อ{offer._context === 'buy-listing-owner' ? 'ผู้ขาย' : 'ผู้ซื้อ'}ได้เลย</div>
+                        {counterparty?.email && (
                           <div className="flex items-center gap-2 text-xs">
                             <span>📧</span>
-                            <a href={`mailto:${buyer.email}`} className="underline underline-offset-2">{buyer.email}</a>
+                            <a href={`mailto:${counterparty.email}`} className="underline underline-offset-2">{counterparty.email}</a>
                           </div>
                         )}
-                        {buyer?.phone && (
+                        {counterparty?.phone && (
                           <div className="flex items-center gap-2 text-xs">
                             <span>📞</span>
-                            <a href={`tel:${buyer.phone}`} className="underline underline-offset-2">{buyer.phone}</a>
+                            <a href={`tel:${counterparty.phone}`} className="underline underline-offset-2">{counterparty.phone}</a>
                           </div>
                         )}
                       </div>
@@ -272,25 +305,25 @@ export default function MatchesPage() {
                             💬 แชท
                           </Link>
                         )}
-                        {!offer.seller_confirmed ? (
-                          <button onClick={() => handleConfirm(offer.id, 'seller')}
+                        {!myConfirmed ? (
+                          <button onClick={() => handleConfirm(offer.id, myConfirmField)}
                             disabled={processing === offer.id}
                             className="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition disabled:opacity-50">
-                            {processing === offer.id ? '...' : '✓ ยืนยันส่งมอบแล้ว'}
+                            {processing === offer.id ? '...' : `✓ ${myConfirmField === 'seller' ? 'ยืนยันส่งมอบแล้ว' : 'ยืนยันรับของแล้ว'}`}
                           </button>
                         ) : (
                           <div className="flex-1 py-2.5 bg-emerald-50 text-emerald-600 rounded-xl text-sm font-semibold text-center">
                             ✓ คุณยืนยันแล้ว
-                            {!offer.buyer_confirmed && <div className="text-[10px] text-emerald-400 font-normal">รอผู้ซื้อยืนยัน</div>}
+                            {!otherConfirmed && <div className="text-[10px] text-emerald-400 font-normal">{myConfirmField === 'seller' ? 'รอผู้ซื้อยืนยัน' : 'รอผู้ขายยืนยัน'}</div>}
                           </div>
                         )}
                       </div>
 
                       {/* Report no-show */}
-                      <button onClick={() => handleReportNoShow(offer.id, offer.buyer_id)}
+                      <button onClick={() => handleReportNoShow(offer.id, counterpartyId)}
                         disabled={processing === offer.id}
                         className="w-full py-2 text-xs text-red-400 hover:text-red-600 transition">
-                        ⚠️ รายงานผู้ซื้อไม่มาตามนัด
+                        ⚠️ รายงาน{offer._context === 'buy-listing-owner' ? 'ผู้ขาย' : 'ผู้ซื้อ'}ไม่มาตามนัด
                       </button>
                     </div>
                   )}
@@ -340,7 +373,11 @@ export default function MatchesPage() {
             ) : outgoingOffers.map(offer => {
               const listing = offer.listings
               const ev = listing?.events
-              const seller = offer.users
+              const counterparty = offer.counterparty
+              const counterpartyId = offer._context === 'seller' ? offer.buyer_id : offer.seller_id
+              const myConfirmField = offer._myConfirmField as 'buyer' | 'seller'
+              const myConfirmed = myConfirmField === 'buyer' ? offer.buyer_confirmed : offer.seller_confirmed
+              const otherConfirmed = myConfirmField === 'buyer' ? offer.seller_confirmed : offer.buyer_confirmed
               const s = statusColors[offer.status] || statusColors.pending
               const chatOpen = isChatOpen(offer)
               const hasReviewed = myReviews.has(offer.id)
@@ -350,13 +387,15 @@ export default function MatchesPage() {
                   <div className="flex justify-between items-start mb-3">
                     <div>
                       <h3 className="font-bold text-sm text-gray-800">{ev?.name} • {listing?.distance}</h3>
-                      <Link href={`/profile/${offer.seller_id}`} className="flex items-center gap-1.5 mt-1.5 group">
-                        {seller?.avatar_url ? (
-                          <img src={seller.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
+                      <Link href={`/profile/${counterpartyId}`} className="flex items-center gap-1.5 mt-1.5 group">
+                        {counterparty?.avatar_url ? (
+                          <img src={counterparty.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
                         ) : (
                           <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px]">🏃</div>
                         )}
-                        <span className="text-xs text-gray-500 group-hover:text-blue-600">ผู้ขาย: {seller?.display_name}</span>
+                        <span className="text-xs text-gray-500 group-hover:text-blue-600">
+                          {offer._context === 'seller' ? 'ผู้ซื้อ' : 'ผู้ขาย'}: {counterparty?.display_name}
+                        </span>
                       </Link>
                     </div>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.bg} ${s.text}`}>{s.label}</span>
@@ -371,17 +410,17 @@ export default function MatchesPage() {
                   {offer.status === 'accepted' && (
                     <div className="space-y-3 mt-3">
                       <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 space-y-1.5">
-                        <div className="font-semibold text-center">🎉 ผู้ขายตอบรับแล้ว! ติดต่อนัดรับได้เลย</div>
-                        {seller?.email && (
+                        <div className="font-semibold text-center">🎉 {offer._context === 'seller' ? 'ผู้ซื้อ' : 'ผู้ขาย'}ตอบรับแล้ว! ติดต่อนัด{offer._context === 'seller' ? 'ส่ง' : 'รับ'}ได้เลย</div>
+                        {counterparty?.email && (
                           <div className="flex items-center gap-2 text-xs">
                             <span>📧</span>
-                            <a href={`mailto:${seller.email}`} className="underline underline-offset-2">{seller.email}</a>
+                            <a href={`mailto:${counterparty.email}`} className="underline underline-offset-2">{counterparty.email}</a>
                           </div>
                         )}
-                        {seller?.phone && (
+                        {counterparty?.phone && (
                           <div className="flex items-center gap-2 text-xs">
                             <span>📞</span>
-                            <a href={`tel:${seller.phone}`} className="underline underline-offset-2">{seller.phone}</a>
+                            <a href={`tel:${counterparty.phone}`} className="underline underline-offset-2">{counterparty.phone}</a>
                           </div>
                         )}
                       </div>
@@ -393,25 +432,25 @@ export default function MatchesPage() {
                             💬 แชท
                           </Link>
                         )}
-                        {!offer.buyer_confirmed ? (
-                          <button onClick={() => handleConfirm(offer.id, 'buyer')}
+                        {!myConfirmed ? (
+                          <button onClick={() => handleConfirm(offer.id, myConfirmField)}
                             disabled={processing === offer.id}
                             className="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition disabled:opacity-50">
-                            {processing === offer.id ? '...' : '✓ ยืนยันรับของแล้ว'}
+                            {processing === offer.id ? '...' : `✓ ${myConfirmField === 'buyer' ? 'ยืนยันรับของแล้ว' : 'ยืนยันส่งมอบแล้ว'}`}
                           </button>
                         ) : (
                           <div className="flex-1 py-2.5 bg-emerald-50 text-emerald-600 rounded-xl text-sm font-semibold text-center">
                             ✓ คุณยืนยันแล้ว
-                            {!offer.seller_confirmed && <div className="text-[10px] text-emerald-400 font-normal">รอผู้ขายยืนยัน</div>}
+                            {!otherConfirmed && <div className="text-[10px] text-emerald-400 font-normal">{myConfirmField === 'buyer' ? 'รอผู้ขายยืนยัน' : 'รอผู้ซื้อยืนยัน'}</div>}
                           </div>
                         )}
                       </div>
 
                       {/* Report no-show */}
-                      <button onClick={() => handleReportNoShow(offer.id, offer.seller_id)}
+                      <button onClick={() => handleReportNoShow(offer.id, counterpartyId)}
                         disabled={processing === offer.id}
                         className="w-full py-2 text-xs text-red-400 hover:text-red-600 transition">
-                        ⚠️ รายงานผู้ขายไม่มาตามนัด / ไม่ส่งของ
+                        ⚠️ รายงาน{offer._context === 'seller' ? 'ผู้ซื้อ' : 'ผู้ขาย'}ไม่มาตามนัด / ไม่ส่งของ
                       </button>
                     </div>
                   )}
