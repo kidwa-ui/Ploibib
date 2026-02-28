@@ -11,7 +11,7 @@ const prompt = Prompt({
 
 export const metadata: Metadata = {
   title: 'PloiBib | ปล่อยบิบ',
-  description: 'หาคนรับบิบแทน อย่างปลอดภัยกว่าเดิม',
+  description: 'ตลาดนักวิ่ง — บิบ โรงแรม อุปกรณ์ รองเท้า ซื้อขายอย่างปลอดภัย',
 }
 
 export const viewport: Viewport = {
