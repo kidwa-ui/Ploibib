@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-server'
+import NearbyMapSection from '@/components/NearbyMapSection'
 
 export const revalidate = 60 // revalidate every 60 seconds
 
@@ -18,7 +19,7 @@ export default async function HomePage() {
     .gte('event_date', today)
     .order('event_date', { ascending: true })
 
-  // Filter events in next 7 days (งานไฟลนก้น)
+  // Filter events in next 7 days
   const urgentEvents = (allEvents || []).filter((ev: any) => ev.event_date <= next7Days)
 
   // Fetch total accepted deals for social proof banner
@@ -36,6 +37,7 @@ export default async function HomePage() {
   // Build count map
   const countMap: Record<string, { sell: number; buy: number }> = {}
   listingCounts?.forEach(l => {
+    if (!l.event_id) return
     if (!countMap[l.event_id]) countMap[l.event_id] = { sell: 0, buy: 0 }
     countMap[l.event_id][l.type as 'sell' | 'buy']++
   })
@@ -62,16 +64,33 @@ export default async function HomePage() {
         <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 rounded-2xl p-6 text-white">
           <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/5 rounded-full" />
           <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-white/5 rounded-full" />
-          <h2 className="text-xl font-bold mb-1.5 relative">หาคนรับบิบแทน</h2>
-          <p className="text-sm text-blue-100 mb-5 relative">อย่างปลอดภัยกว่าเดิม — ตลาดกลางสำหรับส่งต่อบิบงานวิ่ง</p>
+          <h2 className="text-xl font-bold mb-1.5 relative">ตลาดนักวิ่ง</h2>
+          <p className="text-sm text-blue-100 mb-5 relative">บิบ โรงแรม อุปกรณ์ รองเท้า — ซื้อขายอย่างปลอดภัย</p>
           <div className="flex gap-3 relative">
             <Link href="/create" className="bg-white text-blue-700 px-4 py-2.5 rounded-xl font-semibold text-sm flex-1 text-center shadow-lg shadow-blue-900/20 hover:bg-blue-50 transition">
-              📤 ลงบิบของคุณ
+              📤 ลงขาย
             </Link>
             <Link href="/search" className="bg-white/15 backdrop-blur text-white px-4 py-2.5 rounded-xl font-semibold text-sm flex-1 text-center hover:bg-white/25 transition border border-white/20">
-              🔍 หาบิบ
+              🔍 เข้าตลาด
             </Link>
           </div>
+        </div>
+
+        {/* Category Quick Links */}
+        <div className="grid grid-cols-5 gap-2">
+          {[
+            { icon: '🏃', label: 'บิบถนน', cat: 'bib_road', bg: 'bg-blue-50', text: 'text-blue-700' },
+            { icon: '🥾', label: 'บิบเทรล', cat: 'bib_trail', bg: 'bg-green-50', text: 'text-green-700' },
+            { icon: '🏨', label: 'โรงแรม', cat: 'hotel', bg: 'bg-purple-50', text: 'text-purple-700' },
+            { icon: '🎽', label: 'อุปกรณ์', cat: 'gear', bg: 'bg-orange-50', text: 'text-orange-700' },
+            { icon: '👟', label: 'รองเท้า', cat: 'shoes', bg: 'bg-rose-50', text: 'text-rose-700' },
+          ].map(c => (
+            <Link key={c.cat} href={`/search?cat=${c.cat}`}
+              className={`flex flex-col items-center gap-1 py-3 rounded-xl ${c.bg} hover:shadow-sm transition`}>
+              <span className="text-xl">{c.icon}</span>
+              <span className={`text-[10px] font-semibold ${c.text}`}>{c.label}</span>
+            </Link>
+          ))}
         </div>
 
         {/* Completed deals social proof */}
@@ -86,7 +105,10 @@ export default async function HomePage() {
           </div>
         )}
 
-        {/* Trending Events — top 3 most active */}
+        {/* Nearby Map Section */}
+        <NearbyMapSection />
+
+        {/* Trending Events */}
         {trendingEvents.length > 0 && (
           <div>
             <div className="flex justify-between items-center mb-3">
@@ -127,7 +149,7 @@ export default async function HomePage() {
           </div>
         )}
 
-        {/* Upcoming Events in 7 days — งานไฟลนก้น */}
+        {/* Upcoming Events in 7 days */}
         <div>
           <div className="flex justify-between items-center mb-3">
             <div>
@@ -195,7 +217,7 @@ export default async function HomePage() {
           <h2 className="font-bold text-gray-800 mb-4">วิธีใช้งาน</h2>
           <div className="space-y-4">
             {[
-              { n: '1', t: 'ลงประกาศขาย/ซื้อ', d: 'เลือกแบบเปิดราคาหรือราคาซ่อน' },
+              { n: '1', t: 'เลือกหมวดแล้วลงประกาศ', d: 'บิบ โรงแรม อุปกรณ์ หรือรองเท้า' },
               { n: '2', t: 'ระบบจับคู่อัตโนมัติ', d: 'เสนอราคากลางที่ยุติธรรมทั้งสองฝ่าย' },
               { n: '3', t: 'ตกลงราคา นัดเจอ ยืนยันดีล', d: 'ให้คะแนนสร้างความน่าเชื่อถือ' },
             ].map(s => (

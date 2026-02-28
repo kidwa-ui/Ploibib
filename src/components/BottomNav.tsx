@@ -7,8 +7,8 @@ import { createClient } from '@/lib/supabase-client'
 
 const tabs = [
   { href: '/', label: 'หน้าแรก', icon: '🏠' },
-  { href: '/search', label: 'หาบิบ', icon: '🔍' },
-  { href: '/create', label: 'ลงบิบ', icon: '📤' },
+  { href: '/search', label: 'ตลาด', icon: '🔍' },
+  { href: '/create', label: 'ลงขาย', icon: '📤' },
   { href: '/matches', label: 'แมทช์', icon: '🤝' },
   { href: '/profile', label: 'โปรไฟล์', icon: '👤' },
 ]
