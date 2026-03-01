@@ -18,9 +18,10 @@ export default function BottomNav() {
   const [pendingCount, setPendingCount] = useState(0)
 
   // Hide BottomNav on chat pages (chat uses full-screen layout with its own input)
-  if (pathname.startsWith('/chat/')) return null
+  const isChat = pathname.startsWith('/chat/')
 
   useEffect(() => {
+    if (isChat) return
     async function checkOffers() {
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
@@ -54,7 +55,9 @@ export default function BottomNav() {
     checkOffers()
     const interval = setInterval(checkOffers, 30000)
     return () => clearInterval(interval)
-  }, [pathname])
+  }, [pathname, isChat])
+
+  if (isChat) return null
 
   return (
     <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-lg border-t border-gray-100 px-2 py-1.5 flex justify-around z-50">

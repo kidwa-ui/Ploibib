@@ -145,6 +145,13 @@ export default function NotificationsPage() {
     const field = myConfirmField === 'buyer' ? 'buyer_confirmed' : 'seller_confirmed'
     await supabase.from('offers').update({ [field]: true }).eq('id', offerId)
 
+    // Optimistic UI update: immediately reflect the confirmation in local state
+    setItems(prev => prev.map(item => {
+      if (item.id !== offerId) return item
+      const updated = { ...item, [field]: true }
+      return updated
+    }))
+
     // Check if both parties have now confirmed → mark as completed
     const { data: updatedOffer } = await supabase
       .from('offers')
@@ -154,24 +161,30 @@ export default function NotificationsPage() {
 
     if (updatedOffer) {
       const otherUserId = myConfirmField === 'buyer' ? updatedOffer.seller_id : updatedOffer.buyer_id
-      const otherConfirmed = myConfirmField === 'buyer' ? updatedOffer.seller_confirmed : updatedOffer.buyer_confirmed
 
       if (updatedOffer.buyer_confirmed && updatedOffer.seller_confirmed) {
         // Both confirmed — complete the deal
+        const completedAt = new Date().toISOString()
         await supabase.from('offers').update({
           status: 'completed',
-          completed_at: new Date().toISOString(),
+          completed_at: completedAt,
         }).eq('id', offerId)
-        sendNotification(otherUserId, 'PloiBib', '🏃 ดีลสำเร็จ!', '/matches')
-      } else if (otherConfirmed) {
+
+        // Optimistic UI update for completion
+        setItems(prev => prev.map(item => {
+          if (item.id !== offerId) return item
+          return { ...item, status: 'completed', completed_at: completedAt, buyer_confirmed: true, seller_confirmed: true }
+        }))
+
         sendNotification(otherUserId, 'PloiBib', '🏃 ดีลสำเร็จ!', '/matches')
       } else {
         sendNotification(otherUserId, 'PloiBib', '✓ อีกฝ่ายยืนยันแล้ว รอคุณยืนยัน', '/matches')
       }
     }
 
-    await reload()
     setProcessing(null)
+    // Background reload for full data sync
+    reload()
   }
 
   const handleReportNoShow = async (offerId: string, reportedUserId: string) => {
