@@ -143,39 +143,25 @@ export default function NotificationsPage() {
   const handleConfirm = async (offerId: string, myConfirmField: 'buyer' | 'seller') => {
     setProcessing(offerId)
     const field = myConfirmField === 'buyer' ? 'buyer_confirmed' : 'seller_confirmed'
-    await supabase.from('offers').update({ [field]: true }).eq('id', offerId)
+    const { error: updateError } = await supabase.from('offers').update({ [field]: true }).eq('id', offerId)
+
+    if (updateError) {
+      setProcessing(null)
+      return
+    }
 
     // Optimistic UI update: immediately reflect the confirmation in local state
     setItems(prev => prev.map(item => {
       if (item.id !== offerId) return item
-      const updated = { ...item, [field]: true }
-      return updated
+      return { ...item, [field]: true }
     }))
 
-    // Check if both parties have now confirmed → mark as completed
-    const { data: updatedOffer } = await supabase
-      .from('offers')
-      .select('buyer_confirmed, seller_confirmed, buyer_id, seller_id')
-      .eq('id', offerId)
-      .single()
-
-    if (updatedOffer) {
-      const otherUserId = myConfirmField === 'buyer' ? updatedOffer.seller_id : updatedOffer.buyer_id
-
-      if (updatedOffer.buyer_confirmed && updatedOffer.seller_confirmed) {
-        // Both confirmed — complete the deal
-        const completedAt = new Date().toISOString()
-        await supabase.from('offers').update({
-          status: 'completed',
-          completed_at: completedAt,
-        }).eq('id', offerId)
-
-        // Optimistic UI update for completion
-        setItems(prev => prev.map(item => {
-          if (item.id !== offerId) return item
-          return { ...item, status: 'completed', completed_at: completedAt, buyer_confirmed: true, seller_confirmed: true }
-        }))
-
+    // Send notification to the other party
+    const offer = items.find(o => o.id === offerId)
+    if (offer) {
+      const otherUserId = myConfirmField === 'buyer' ? offer.seller_id : offer.buyer_id
+      const otherConfirmed = myConfirmField === 'buyer' ? offer.seller_confirmed : offer.buyer_confirmed
+      if (otherConfirmed) {
         sendNotification(otherUserId, 'PloiBib', '🏃 ดีลสำเร็จ!', '/matches')
       } else {
         sendNotification(otherUserId, 'PloiBib', '✓ อีกฝ่ายยืนยันแล้ว รอคุณยืนยัน', '/matches')
@@ -183,8 +169,6 @@ export default function NotificationsPage() {
     }
 
     setProcessing(null)
-    // Background reload for full data sync
-    reload()
   }
 
   const handleReportNoShow = async (offerId: string, reportedUserId: string) => {
@@ -302,7 +286,9 @@ export default function NotificationsPage() {
           const myConfirmField = offer._myConfirmField as 'buyer' | 'seller'
           const myConfirmed = myConfirmField === 'seller' ? offer.seller_confirmed : offer.buyer_confirmed
           const otherConfirmed = myConfirmField === 'seller' ? offer.buyer_confirmed : offer.seller_confirmed
-          const chatOpen = isChatOpen(offer)
+          const bothConfirmed = !!(offer.buyer_confirmed && offer.seller_confirmed)
+          const isDealDone = offer.status === 'completed' || bothConfirmed
+          const chatOpen = isChatOpen(offer) || (isDealDone && !offer.completed_at)
           const hasReviewed = myReviews.has(offer.id)
           const isExpanded = expandedId === offer.id
           const active = needsAction(offer)
@@ -330,10 +316,10 @@ export default function NotificationsPage() {
                       {offer.status === 'pending' && !offer._isIncoming && (
                         <>📤 คุณเสนอ{offer._role === 'buyer' ? 'ซื้อ' : 'ขาย'}ไปแล้ว</>
                       )}
-                      {offer.status === 'accepted' && (
+                      {offer.status === 'accepted' && !bothConfirmed && (
                         <>✅ ตอบรับแล้ว — {counterparty?.display_name}</>
                       )}
-                      {offer.status === 'completed' && (
+                      {isDealDone && (
                         <>🏃 ดีลสำเร็จ!</>
                       )}
                       {offer.status === 'rejected' && (
@@ -387,107 +373,16 @@ export default function NotificationsPage() {
               </div>
 
               {/* Expanded */}
-              {isExpanded && (offer.status === 'accepted' || offer.status === 'completed') && (
+              {isExpanded && (offer.status === 'accepted' || isDealDone) && (
                 <div className="border-t border-gray-50 p-4 space-y-3 bg-gray-50/50" onClick={e => e.stopPropagation()}>
-                  {offer.status === 'accepted' && (
-                    <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 space-y-1.5">
-                      <div className="font-semibold text-center">ติดต่อ{offer._role === 'buyer' ? 'ผู้ขาย' : 'ผู้ซื้อ'}</div>
-                      {counterparty?.email && (
-                        <div className="flex items-center gap-2 text-xs">
-                          <span>📧</span>
-                          <a href={`mailto:${counterparty.email}`} className="underline">{counterparty.email}</a>
-                        </div>
-                      )}
-                      {counterparty?.phone && (
-                        <div className="flex items-center gap-2 text-xs">
-                          <span>📞</span>
-                          <a href={`tel:${counterparty.phone}`} className="underline">{counterparty.phone}</a>
-                        </div>
-                      )}
-                    </div>
-                  )}
 
-                  {/* Delivery info: meetup */}
-                  {offer.status === 'accepted' && offer.delivery_method === 'meetup' && offer.meeting_location && (
-                    <div className="bg-blue-50 rounded-xl p-3 text-sm space-y-1">
-                      <div className="font-semibold text-blue-700">🤝 นัดเจอ</div>
-                      <div className="text-xs text-blue-600">📍 {offer.meeting_location}</div>
-                      {offer.meeting_date && (
-                        <div className="text-xs text-blue-600">📅 {new Date(offer.meeting_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Delivery info: shipping */}
-                  {offer.status === 'accepted' && offer.delivery_method === 'shipping' && offer.shipping_provider && (
-                    <div className="bg-purple-50 rounded-xl p-3 text-sm space-y-1">
-                      <div className="font-semibold text-purple-700">📮 ส่งขนส่ง</div>
-                      <div className="text-xs text-purple-600">ขนส่ง: {offer.shipping_provider}</div>
-                      {offer.tracking_number && (
-                        <div className="text-xs text-purple-600">เลขพัสดุ: {offer.tracking_number}</div>
-                      )}
-                      {offer.shipping_cost > 0 && (
-                        <div className="text-xs text-purple-600">ค่าส่ง: ฿{offer.shipping_cost}</div>
-                      )}
-                      {offer.tracking_number && TRACKING_URLS[offer.shipping_provider] && (
-                        <a href={`${TRACKING_URLS[offer.shipping_provider]}${offer.tracking_number}`}
-                          target="_blank" rel="noopener noreferrer"
-                          className="inline-block mt-1 px-3 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg">
-                          🔍 เช็คสถานะพัสดุ
-                        </a>
-                      )}
-                    </div>
-                  )}
-
-                  {offer.status === 'accepted' && (
-                    <div className="space-y-2">
-                      {offer._role === 'seller' && !offer.meeting_location && !offer.shipping_provider && (
-                        <button onClick={() => openDeliveryModal(offer)}
-                          className="w-full py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold">
-                          📦 เลือกวิธีส่งมอบ
-                        </button>
-                      )}
-
-                      {offer._role === 'seller' && (offer.meeting_location || offer.shipping_provider) && (
-                        <button onClick={() => openDeliveryModal(offer)}
-                          className="w-full py-2 text-xs text-blue-500 font-semibold">
-                          แก้ไขข้อมูลการส่ง
-                        </button>
-                      )}
-
-                      <div className="flex gap-2">
-                        {chatOpen && (
-                          <Link href={`/chat/${offer.id}`}
-                            className="flex-1 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold text-center">
-                            💬 แชท
-                          </Link>
-                        )}
-                        {!myConfirmed ? (
-                          <button onClick={() => handleConfirm(offer.id, myConfirmField)}
-                            disabled={processing === offer.id}
-                            className="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold disabled:opacity-50">
-                            {processing === offer.id ? '...' : `✓ ${myConfirmField === 'seller' ? 'ยืนยันส่งมอบแล้ว' : 'ยืนยันรับของแล้ว'}`}
-                          </button>
-                        ) : (
-                          <div className="flex-1 py-2.5 bg-emerald-50 text-emerald-600 rounded-xl text-sm font-semibold text-center">
-                            ✓ คุณยืนยันแล้ว
-                            {!otherConfirmed && <div className="text-[10px] text-emerald-400 font-normal">รอ{myConfirmField === 'seller' ? 'ผู้ซื้อ' : 'ผู้ขาย'}ยืนยัน</div>}
-                          </div>
-                        )}
-                      </div>
-
-                      <button onClick={() => handleReportNoShow(offer.id, counterpartyId)}
-                        disabled={processing === offer.id}
-                        className="w-full py-2 text-xs text-red-400 hover:text-red-600">
-                        ⚠️ รายงานอีกฝ่ายไม่มาตามนัด
-                      </button>
-                    </div>
-                  )}
-
-                  {offer.status === 'completed' && (
-                    <div className="space-y-2">
-                      <div className="bg-blue-50 rounded-xl p-3 text-center">
-                        <div className="text-sm font-semibold text-blue-700">🎉 ดีลสำเร็จ!</div>
+                  {/* Deal done: both confirmed → show success + review */}
+                  {isDealDone && (
+                    <div className="space-y-3">
+                      <div className="bg-blue-50 rounded-xl p-4 text-center">
+                        <div className="text-3xl mb-1">🎉</div>
+                        <div className="text-sm font-bold text-blue-700">ดีลสำเร็จ!</div>
+                        <div className="text-[10px] text-blue-400 mt-0.5">ทั้งสองฝ่ายยืนยันเรียบร้อยแล้ว</div>
                       </div>
                       <div className="flex gap-2">
                         {chatOpen && (
@@ -508,6 +403,102 @@ export default function NotificationsPage() {
                         )}
                       </div>
                     </div>
+                  )}
+
+                  {/* Still in progress: accepted but not both confirmed yet */}
+                  {offer.status === 'accepted' && !bothConfirmed && (
+                    <>
+                      <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 space-y-1.5">
+                        <div className="font-semibold text-center">ติดต่อ{offer._role === 'buyer' ? 'ผู้ขาย' : 'ผู้ซื้อ'}</div>
+                        {counterparty?.email && (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span>📧</span>
+                            <a href={`mailto:${counterparty.email}`} className="underline">{counterparty.email}</a>
+                          </div>
+                        )}
+                        {counterparty?.phone && (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span>📞</span>
+                            <a href={`tel:${counterparty.phone}`} className="underline">{counterparty.phone}</a>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Delivery info: meetup */}
+                      {offer.delivery_method === 'meetup' && offer.meeting_location && (
+                        <div className="bg-blue-50 rounded-xl p-3 text-sm space-y-1">
+                          <div className="font-semibold text-blue-700">🤝 นัดเจอ</div>
+                          <div className="text-xs text-blue-600">📍 {offer.meeting_location}</div>
+                          {offer.meeting_date && (
+                            <div className="text-xs text-blue-600">📅 {new Date(offer.meeting_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Delivery info: shipping */}
+                      {offer.delivery_method === 'shipping' && offer.shipping_provider && (
+                        <div className="bg-purple-50 rounded-xl p-3 text-sm space-y-1">
+                          <div className="font-semibold text-purple-700">📮 ส่งขนส่ง</div>
+                          <div className="text-xs text-purple-600">ขนส่ง: {offer.shipping_provider}</div>
+                          {offer.tracking_number && (
+                            <div className="text-xs text-purple-600">เลขพัสดุ: {offer.tracking_number}</div>
+                          )}
+                          {offer.shipping_cost > 0 && (
+                            <div className="text-xs text-purple-600">ค่าส่ง: ฿{offer.shipping_cost}</div>
+                          )}
+                          {offer.tracking_number && TRACKING_URLS[offer.shipping_provider] && (
+                            <a href={`${TRACKING_URLS[offer.shipping_provider]}${offer.tracking_number}`}
+                              target="_blank" rel="noopener noreferrer"
+                              className="inline-block mt-1 px-3 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg">
+                              🔍 เช็คสถานะพัสดุ
+                            </a>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        {offer._role === 'seller' && !offer.meeting_location && !offer.shipping_provider && (
+                          <button onClick={() => openDeliveryModal(offer)}
+                            className="w-full py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold">
+                            📦 เลือกวิธีส่งมอบ
+                          </button>
+                        )}
+
+                        {offer._role === 'seller' && (offer.meeting_location || offer.shipping_provider) && (
+                          <button onClick={() => openDeliveryModal(offer)}
+                            className="w-full py-2 text-xs text-blue-500 font-semibold">
+                            แก้ไขข้อมูลการส่ง
+                          </button>
+                        )}
+
+                        <div className="flex gap-2">
+                          {chatOpen && (
+                            <Link href={`/chat/${offer.id}`}
+                              className="flex-1 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold text-center">
+                              💬 แชท
+                            </Link>
+                          )}
+                          {!myConfirmed ? (
+                            <button onClick={() => handleConfirm(offer.id, myConfirmField)}
+                              disabled={processing === offer.id}
+                              className="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold disabled:opacity-50">
+                              {processing === offer.id ? '...' : `✓ ${myConfirmField === 'seller' ? 'ยืนยันส่งมอบแล้ว' : 'ยืนยันรับของแล้ว'}`}
+                            </button>
+                          ) : (
+                            <div className="flex-1 py-2.5 bg-emerald-50 text-emerald-600 rounded-xl text-sm font-semibold text-center">
+                              ✓ คุณยืนยันแล้ว
+                              {!otherConfirmed && <div className="text-[10px] text-emerald-400 font-normal">รอ{myConfirmField === 'seller' ? 'ผู้ซื้อ' : 'ผู้ขาย'}ยืนยัน</div>}
+                            </div>
+                          )}
+                        </div>
+
+                        <button onClick={() => handleReportNoShow(offer.id, counterpartyId)}
+                          disabled={processing === offer.id}
+                          className="w-full py-2 text-xs text-red-400 hover:text-red-600">
+                          ⚠️ รายงานอีกฝ่ายไม่มาตามนัด
+                        </button>
+                      </div>
+                    </>
                   )}
                 </div>
               )}
