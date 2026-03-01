@@ -4,11 +4,14 @@ import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import Header from '@/components/Header'
+import dynamic from 'next/dynamic'
 import {
   CATEGORIES, CATEGORY_KEYS, CategoryKey,
   GEAR_TYPES, SHOE_BRANDS, HOTEL_AMENITIES, SHOE_INCLUDES,
   SHIRT_SIZES, DEFAULT_DISTANCES,
 } from '@/lib/categories'
+
+const LocationPickerMap = dynamic(() => import('@/components/LocationPickerMap'), { ssr: false })
 
 export default function CreateListingWrapper() {
   return (
@@ -91,8 +94,9 @@ function CreateListingPage() {
   const [uploadingPhotos, setUploadingPhotos] = useState(false)
   const photoInputRef = useRef<HTMLInputElement>(null)
 
-  // GPS
+  // GPS / Location picker
   const [useGps, setUseGps] = useState(false)
+  const [showMapPicker, setShowMapPicker] = useState(false)
   const [latitude, setLatitude] = useState<number | null>(null)
   const [longitude, setLongitude] = useState<number | null>(null)
   const [gpsError, setGpsError] = useState('')
@@ -224,28 +228,25 @@ function CreateListingPage() {
     }
   }
 
-  // GPS
-  const handleToggleGps = () => {
+  // GPS / Location picker
+  const handleOpenMapPicker = () => {
     if (!useGps) {
-      if (!navigator.geolocation) {
-        setGpsError('เบราว์เซอร์ไม่รองรับ GPS')
-        return
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setLatitude(pos.coords.latitude)
-          setLongitude(pos.coords.longitude)
-          setUseGps(true)
-          setGpsError('')
-        },
-        () => setGpsError('ไม่สามารถเข้าถึงตำแหน่งได้ กรุณาอนุญาตการเข้าถึง GPS'),
-        { enableHighAccuracy: true, timeout: 10000 }
-      )
+      setShowMapPicker(true)
+      setGpsError('')
     } else {
       setUseGps(false)
       setLatitude(null)
       setLongitude(null)
+      setShowMapPicker(false)
     }
+  }
+
+  const handleLocationSelect = (lat: number, lng: number) => {
+    setLatitude(lat)
+    setLongitude(lng)
+    setUseGps(true)
+    setShowMapPicker(false)
+    setGpsError('')
   }
 
   const handleSubmit = async () => {
@@ -835,17 +836,28 @@ function CreateListingPage() {
         <div className="bg-white rounded-2xl p-4 shadow-sm space-y-3">
           <label className="block text-sm font-medium text-gray-700">📍 จุดนัดรับ/ส่งของ (ไม่บังคับ)</label>
 
-          {/* Option: Pin GPS */}
-          <button type="button" onClick={handleToggleGps}
+          {/* Option: Pin on map */}
+          <button type="button" onClick={handleOpenMapPicker}
             className={`w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition border text-left
               ${useGps ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>
             <span>📍</span>
             <div className="flex-1">
-              <div>{useGps ? 'ปักหมุดแล้ว' : 'ปักหมุดตำแหน่งปัจจุบัน'}</div>
+              <div>{useGps ? 'ปักหมุดแล้ว' : 'เลือกตำแหน่งบนแผนที่'}</div>
               {useGps && <div className="text-[10px] font-normal text-emerald-500">({latitude?.toFixed(4)}, {longitude?.toFixed(4)}) — จะแสดงในผล &ldquo;ใกล้ฉัน&rdquo;</div>}
             </div>
+            {useGps && <span className="text-xs text-emerald-500">แก้ไข</span>}
           </button>
           {gpsError && <p className="text-xs text-red-500">{gpsError}</p>}
+
+          {/* Map picker */}
+          {showMapPicker && (
+            <LocationPickerMap
+              initialLat={latitude}
+              initialLng={longitude}
+              onSelect={handleLocationSelect}
+              onCancel={() => setShowMapPicker(false)}
+            />
+          )}
 
           {/* Option: Type location */}
           <div>

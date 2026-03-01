@@ -17,6 +17,9 @@ export default function BottomNav() {
   const pathname = usePathname()
   const [pendingCount, setPendingCount] = useState(0)
 
+  // Hide BottomNav on chat pages (chat uses full-screen layout with its own input)
+  if (pathname.startsWith('/chat/')) return null
+
   useEffect(() => {
     async function checkOffers() {
       const supabase = createClient()
