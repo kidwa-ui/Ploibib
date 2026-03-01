@@ -15,6 +15,15 @@ export default function SearchPageWrapper() {
   )
 }
 
+// Haversine distance in km
+function haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLon = ((lon2 - lon1) * Math.PI) / 180
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
 function SearchPage() {
   const supabase = createClient()
   const searchParams = useSearchParams()
@@ -26,12 +35,43 @@ function SearchPage() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const paramCat = searchParams.get('cat') as CategoryKey | null
+  const paramNearby = searchParams.get('nearby') === 'true'
   const [activeCategory, setActiveCategory] = useState<CategoryKey | 'all'>(
     paramCat && CATEGORY_KEYS.includes(paramCat) ? paramCat : 'all'
   )
   const [gearFilter, setGearFilter] = useState<'all' | 'sell' | 'rent'>('all')
 
+  // Nearby mode
+  const [nearbyMode, setNearbyMode] = useState(paramNearby)
+  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null)
+  const [gpsRequested, setGpsRequested] = useState(false)
+  const [nearbyListings, setNearbyListings] = useState<any[]>([])
+
   useEffect(() => { fetchData() }, [])
+
+  // Request GPS when nearby mode is active
+  useEffect(() => {
+    if (!nearbyMode || gpsRequested) return
+    setGpsRequested(true)
+
+    if (!navigator.geolocation) return
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setUserPos({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => { /* permission denied — show normal results */ },
+      { enableHighAccuracy: true, timeout: 10000 }
+    )
+  }, [nearbyMode, gpsRequested])
+
+  // Sort listings by distance when GPS available
+  useEffect(() => {
+    if (!userPos || !listings.length) return
+    const withDist = listings
+      .filter(l => l.latitude && l.longitude)
+      .map(l => ({ ...l, _distance: haversine(userPos.lat, userPos.lng, l.latitude, l.longitude) }))
+      .sort((a, b) => a._distance - b._distance)
+    setNearbyListings(withDist)
+  }, [userPos, listings])
 
   async function fetchData() {
     setLoading(true)
@@ -139,6 +179,53 @@ function SearchPage() {
           })}
         </div>
 
+        {/* Nearby toggle */}
+        <button onClick={() => setNearbyMode(!nearbyMode)}
+          className={`px-3 py-1.5 rounded-full text-xs font-semibold transition border flex items-center gap-1
+            ${nearbyMode ? 'bg-cyan-600 text-white border-transparent' : 'bg-white text-gray-500 border-gray-100'}`}>
+          📍 {nearbyMode ? 'ใกล้ฉัน (เปิด)' : 'ใกล้ฉัน'}
+        </button>
+
+        {/* Nearby results */}
+        {nearbyMode && userPos && nearbyListings.length > 0 && (
+          <div className="space-y-2">
+            <div className="text-xs text-gray-500 font-semibold">📍 รอบตัวคุณ ({nearbyListings.length} รายการ)</div>
+            {nearbyListings.slice(0, 10).map((l: any) => {
+              const catDef = CATEGORIES[(l.category || 'bib_road') as CategoryKey]
+              const distText = l._distance < 1 ? `${Math.round(l._distance * 1000)} ม.` : `${l._distance.toFixed(1)} กม.`
+              return (
+                <Link key={l.id} href={l.type === 'sell' ? `/offer/${l.id}` : `/sell-offer/${l.id}`}
+                  className="block bg-white rounded-2xl p-3 shadow-sm border border-gray-50">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0"
+                      style={{ backgroundColor: catDef.colorHex + '15' }}>
+                      {catDef.icon}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-gray-800 truncate">
+                        {l.events?.name || l.gear_type || `${l.shoe_brand} ${l.shoe_model}` || catDef.label}
+                      </div>
+                      <div className="text-xs text-gray-400">{l.distance} • {l.type === 'sell' ? 'ขาย' : 'หาซื้อ'}</div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-bold text-blue-600">฿{l.asking_price?.toLocaleString()}</div>
+                      <div className="text-[10px] text-cyan-600 font-semibold">📍 {distText}</div>
+                    </div>
+                  </div>
+                </Link>
+              )
+            })}
+          </div>
+        )}
+
+        {nearbyMode && !userPos && gpsRequested && (
+          <div className="bg-gray-50 rounded-2xl p-5 text-center">
+            <div className="text-3xl mb-2">📍</div>
+            <p className="text-sm text-gray-500">อนุญาตให้เข้าถึงตำแหน่ง เพื่อแสดงบิบที่อยู่ใกล้คุณ</p>
+            <p className="text-xs text-gray-400 mt-1">หากปฏิเสธแล้ว ให้เปิดในตั้งค่าเบราว์เซอร์</p>
+          </div>
+        )}
+
         {/* Gear: Sell/Rent filter */}
         {activeCategory === 'gear' && (
           <div className="flex gap-2">
@@ -211,7 +298,7 @@ function SearchPage() {
                     })
 
                     return (
-                      <Link key={ev.id} href={`/event?id=${ev.id}`}
+                      <Link key={ev.id} href={`/event/${ev.id}`}
                         className="block w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-50 text-left hover:shadow-md hover:border-blue-100 transition-all group">
                         <div className="flex justify-between items-start">
                           <div className="flex-1 min-w-0">

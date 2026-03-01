@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import Header from '@/components/Header'
+import { sendNotification } from '@/lib/push-notifications'
 
 export default function OfferPage() {
   const params = useParams()
@@ -98,6 +99,7 @@ export default function OfferPage() {
       return
     }
 
+    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนสนใจบิบของคุณ!', '/matches')
     setPhase('confirmed')
     setSubmitting(false)
   }
@@ -142,6 +144,7 @@ export default function OfferPage() {
       return
     }
 
+    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนสนใจบิบของคุณ!', '/matches')
     setPhase('confirmed')
     setSubmitting(false)
   }
