@@ -380,15 +380,18 @@ function CreateListingPage() {
       insertData.includes_other = type === 'sell' && otherChecked && otherText ? otherText : null
     } else if (category === 'hotel') {
       insertData.event_id = selectedEvent.id
+      insertData.distance = roomType || 'hotel'
       insertData.hotel_name = hotelName
       insertData.room_type = roomType
       insertData.max_guests = maxGuests ? parseInt(maxGuests) : null
       insertData.hotel_includes = hotelIncludesJson
     } else if (category === 'gear') {
       insertData.event_id = selectedEvent?.id || null
+      insertData.distance = gearType || 'gear'
       insertData.gear_type = gearType
     } else if (category === 'shoes') {
       insertData.event_id = null
+      insertData.distance = shoeSize || 'shoes'
       insertData.shoe_brand = shoeBrand
       insertData.shoe_model = shoeModel
       insertData.shoe_size = shoeSize
