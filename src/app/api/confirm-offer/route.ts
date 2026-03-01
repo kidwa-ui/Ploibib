@@ -44,37 +44,39 @@ export async function POST(req: Request) {
       return Response.json({ error: 'Offer is not in accepted state' }, { status: 400 })
     }
 
-    const field = role === 'buyer' ? 'buyer_confirmed' : 'seller_confirmed'
-
     // Try admin client first (bypasses RLS), fallback to user client
     const adminSupabase = getAdminSupabase()
     const db = adminSupabase || supabase
 
+    // Check if the other party has already confirmed
+    const otherConfirmed = role === 'buyer' ? offer.seller_confirmed : offer.buyer_confirmed
+    const field = role === 'buyer' ? 'buyer_confirmed' : 'seller_confirmed'
+
+    let updateData: Record<string, any>
+
+    if (otherConfirmed) {
+      // Both will be confirmed → must update status to 'completed' atomically
+      // (DB CHECK constraint requires status='completed' when both confirmed)
+      updateData = {
+        [field]: true,
+        status: 'completed',
+        completed_at: new Date().toISOString(),
+      }
+    } else {
+      // Only this party confirming → just set the flag
+      updateData = { [field]: true }
+    }
+
     const { error: updateError } = await db
       .from('offers')
-      .update({ [field]: true })
+      .update(updateData)
       .eq('id', offerId)
 
     if (updateError) {
       return Response.json({ error: updateError.message }, { status: 400 })
     }
 
-    // Check if both confirmed now
-    const otherField = role === 'buyer' ? 'seller_confirmed' : 'buyer_confirmed'
-    const otherAlreadyConfirmed = offer[otherField as keyof typeof offer]
-    const bothConfirmed = otherAlreadyConfirmed === true
-
-    if (bothConfirmed) {
-      // Try to mark as completed (best effort, ignore errors)
-      try {
-        await db
-          .from('offers')
-          .update({ status: 'completed', completed_at: new Date().toISOString() })
-          .eq('id', offerId)
-      } catch {
-        // Ignore - deal is effectively completed via both confirmations
-      }
-    }
+    const bothConfirmed = !!otherConfirmed
 
     return Response.json({
       ok: true,
