@@ -6,6 +6,9 @@ import { useSearchParams } from 'next/navigation'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
 import { CATEGORIES, CATEGORY_KEYS, CategoryKey } from '@/lib/categories'
+import dynamic from 'next/dynamic'
+
+const MarketplaceMap = dynamic(() => import('@/components/MarketplaceMap'), { ssr: false })
 
 export default function SearchPageWrapper() {
   return (
@@ -40,6 +43,9 @@ function SearchPage() {
     paramCat && CATEGORY_KEYS.includes(paramCat) ? paramCat : 'all'
   )
   const [gearFilter, setGearFilter] = useState<'all' | 'sell' | 'rent'>('all')
+
+  // View mode
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('map')
 
   // Nearby mode
   const [nearbyMode, setNearbyMode] = useState(paramNearby)
@@ -179,15 +185,34 @@ function SearchPage() {
           })}
         </div>
 
-        {/* Nearby toggle */}
-        <button onClick={() => setNearbyMode(!nearbyMode)}
-          className={`px-3 py-1.5 rounded-full text-xs font-semibold transition border flex items-center gap-1
-            ${nearbyMode ? 'bg-cyan-600 text-white border-transparent' : 'bg-white text-gray-500 border-gray-100'}`}>
-          📍 {nearbyMode ? 'ใกล้ฉัน (เปิด)' : 'ใกล้ฉัน'}
-        </button>
+        {/* View mode toggle + Nearby */}
+        <div className="flex items-center gap-2">
+          <div className="flex bg-gray-100 rounded-lg p-0.5">
+            <button onClick={() => setViewMode('map')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${viewMode === 'map' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-400'}`}>
+              🗺️ แผนที่
+            </button>
+            <button onClick={() => setViewMode('list')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${viewMode === 'list' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-400'}`}>
+              📋 รายการ
+            </button>
+          </div>
+          {viewMode === 'list' && (
+            <button onClick={() => setNearbyMode(!nearbyMode)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition border flex items-center gap-1
+                ${nearbyMode ? 'bg-cyan-600 text-white border-transparent' : 'bg-white text-gray-500 border-gray-100'}`}>
+              📍 {nearbyMode ? 'ใกล้ฉัน (เปิด)' : 'ใกล้ฉัน'}
+            </button>
+          )}
+        </div>
 
-        {/* Nearby results */}
-        {nearbyMode && userPos && nearbyListings.length > 0 && (
+        {/* Map view */}
+        {viewMode === 'map' && !loading && (
+          <MarketplaceMap listings={listings} activeCategory={activeCategory} />
+        )}
+
+        {/* Nearby results (list mode only) */}
+        {viewMode === 'list' && nearbyMode && userPos && nearbyListings.length > 0 && (
           <div className="space-y-2">
             <div className="text-xs text-gray-500 font-semibold">📍 รอบตัวคุณ ({nearbyListings.length} รายการ)</div>
             {nearbyListings.slice(0, 10).map((l: any) => {
@@ -218,7 +243,7 @@ function SearchPage() {
           </div>
         )}
 
-        {nearbyMode && !userPos && gpsRequested && (
+        {viewMode === 'list' && nearbyMode && !userPos && gpsRequested && (
           <div className="bg-gray-50 rounded-2xl p-5 text-center">
             <div className="text-3xl mb-2">📍</div>
             <p className="text-sm text-gray-500">อนุญาตให้เข้าถึงตำแหน่ง เพื่อแสดงบิบที่อยู่ใกล้คุณ</p>
@@ -226,8 +251,8 @@ function SearchPage() {
           </div>
         )}
 
-        {/* Gear: Sell/Rent filter */}
-        {activeCategory === 'gear' && (
+        {/* Gear: Sell/Rent filter (list mode only) */}
+        {viewMode === 'list' && activeCategory === 'gear' && (
           <div className="flex gap-2">
             {([
               { v: 'all' as const, l: 'ทั้งหมด' },
@@ -243,7 +268,8 @@ function SearchPage() {
           </div>
         )}
 
-        {/* Search */}
+        {/* Search (list mode only) */}
+        {viewMode === 'list' && (
         <div className="relative">
           <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -265,19 +291,24 @@ function SearchPage() {
             </button>
           )}
         </div>
+        )}
 
+        {viewMode === 'list' && (
         <div className="text-xs text-gray-400">
           {loading ? 'กำลังโหลด...' : isEventBased
             ? `${filteredEvents.length} งานวิ่ง`
             : `${filteredListings.length} รายการ`}
           {searchQuery && ` สำหรับ "${searchQuery}"`}
         </div>
+        )}
 
-        {loading ? (
+        {viewMode === 'list' && loading && (
           <div className="text-center py-16">
             <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
           </div>
-        ) : (
+        )}
+
+        {viewMode === 'list' && !loading && (
           <>
             {/* ── EVENT-BASED VIEW (bib_road, bib_trail, hotel, all) ── */}
             {isEventBased && (

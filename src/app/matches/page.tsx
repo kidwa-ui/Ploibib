@@ -120,7 +120,7 @@ export default function NotificationsPage() {
 
   useEffect(() => { load() }, [load])
 
-  const reload = () => { loaded.current = false; load() }
+  const reload = async () => { loaded.current = false; await load() }
 
   const handleOffer = async (offerId: string, action: 'accepted' | 'rejected') => {
     setProcessing(offerId)
@@ -136,7 +136,7 @@ export default function NotificationsPage() {
         sendNotification(otherId, 'PloiBib', '✅ ผู้ขายตอบรับแล้ว!', '/matches')
       }
     }
-    reload()
+    await reload()
     setProcessing(null)
   }
 
@@ -145,17 +145,32 @@ export default function NotificationsPage() {
     const field = myConfirmField === 'buyer' ? 'buyer_confirmed' : 'seller_confirmed'
     await supabase.from('offers').update({ [field]: true }).eq('id', offerId)
 
-    const offer = items.find(o => o.id === offerId)
-    if (offer) {
-      const otherUserId = myConfirmField === 'buyer' ? offer.seller_id : offer.buyer_id
-      const otherConfirmed = myConfirmField === 'buyer' ? offer.seller_confirmed : offer.buyer_confirmed
-      if (otherConfirmed) {
+    // Check if both parties have now confirmed → mark as completed
+    const { data: updatedOffer } = await supabase
+      .from('offers')
+      .select('buyer_confirmed, seller_confirmed, buyer_id, seller_id')
+      .eq('id', offerId)
+      .single()
+
+    if (updatedOffer) {
+      const otherUserId = myConfirmField === 'buyer' ? updatedOffer.seller_id : updatedOffer.buyer_id
+      const otherConfirmed = myConfirmField === 'buyer' ? updatedOffer.seller_confirmed : updatedOffer.buyer_confirmed
+
+      if (updatedOffer.buyer_confirmed && updatedOffer.seller_confirmed) {
+        // Both confirmed — complete the deal
+        await supabase.from('offers').update({
+          status: 'completed',
+          completed_at: new Date().toISOString(),
+        }).eq('id', offerId)
+        sendNotification(otherUserId, 'PloiBib', '🏃 ดีลสำเร็จ!', '/matches')
+      } else if (otherConfirmed) {
         sendNotification(otherUserId, 'PloiBib', '🏃 ดีลสำเร็จ!', '/matches')
       } else {
         sendNotification(otherUserId, 'PloiBib', '✓ อีกฝ่ายยืนยันแล้ว รอคุณยืนยัน', '/matches')
       }
     }
-    reload()
+
+    await reload()
     setProcessing(null)
   }
 
@@ -163,7 +178,7 @@ export default function NotificationsPage() {
     if (!confirm('คุณแน่ใจหรือไม่ว่าต้องการรายงานอีกฝ่ายว่าไม่มาตามนัด?')) return
     setProcessing(offerId)
     await supabase.rpc('report_no_show', { offer_id_param: offerId, reported_user_id: reportedUserId })
-    reload()
+    await reload()
     setProcessing(null)
   }
 
