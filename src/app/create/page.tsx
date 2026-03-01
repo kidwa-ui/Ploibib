@@ -279,6 +279,34 @@ function CreateListingPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/login?redirect=/create'); return }
 
+    // Rate limiting: max 3 listings per day
+    const todayStart = new Date()
+    todayStart.setHours(0, 0, 0, 0)
+    const { count: todayCount } = await supabase
+      .from('listings')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .gte('created_at', todayStart.toISOString())
+    if (todayCount != null && todayCount >= 3) {
+      setError('ลงได้สูงสุด 3 ประกาศต่อวัน')
+      setLoading(false)
+      return
+    }
+
+    // Hidden price restriction: need at least 1 completed deal
+    if (priceMode === 'hidden') {
+      const { data: statsData } = await supabase
+        .from('user_stats')
+        .select('completed_deals')
+        .eq('user_id', user.id)
+        .single()
+      if (!statsData || statsData.completed_deals < 1) {
+        setError('ราคาซ่อนเปิดใช้ได้หลังทำดีลสำเร็จ 1 ครั้ง')
+        setLoading(false)
+        return
+      }
+    }
+
     // Upload photos
     let bibImageUrl = null
     let additionalImages: string[] = []
@@ -803,17 +831,33 @@ function CreateListingPage() {
           </div>
         </div>
 
-        {/* GPS Location */}
+        {/* Meetup Location */}
         <div className="bg-white rounded-2xl p-4 shadow-sm space-y-3">
-          <label className="block text-sm font-medium text-gray-700">แชร์ตำแหน่ง GPS</label>
-          <p className="text-xs text-gray-400">เปิดเพื่อให้คนรอบตัวคุณหาสินค้าของคุณเจอง่ายขึ้น</p>
+          <label className="block text-sm font-medium text-gray-700">📍 จุดนัดรับ/ส่งของ (ไม่บังคับ)</label>
+
+          {/* Option: Pin GPS */}
           <button type="button" onClick={handleToggleGps}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition border
+            className={`w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition border text-left
               ${useGps ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>
             <span>📍</span>
-            {useGps ? `เปิดแล้ว (${latitude?.toFixed(4)}, ${longitude?.toFixed(4)})` : 'แชร์ตำแหน่งปัจจุบัน'}
+            <div className="flex-1">
+              <div>{useGps ? 'ปักหมุดแล้ว' : 'ปักหมุดตำแหน่งปัจจุบัน'}</div>
+              {useGps && <div className="text-[10px] font-normal text-emerald-500">({latitude?.toFixed(4)}, {longitude?.toFixed(4)}) — จะแสดงในผล &ldquo;ใกล้ฉัน&rdquo;</div>}
+            </div>
           </button>
           {gpsError && <p className="text-xs text-red-500">{gpsError}</p>}
+
+          {/* Option: Type location */}
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">หรือพิมพ์สถานที่</label>
+            <input type="text" value={meetup} onChange={e => setMeetup(e.target.value)}
+              placeholder="เช่น BTS อโศก, 7-11 หน้าม.เกษตร, หน้างานวิ่ง"
+              className="w-full p-3 border border-gray-200 rounded-xl text-sm" />
+          </div>
+
+          <p className="text-[10px] text-gray-400">
+            ไม่ระบุจุด = ส่งทางขนส่งเท่านั้น (ไม่ขึ้นในผล &ldquo;ใกล้ฉัน&rdquo; แต่ยังขึ้นในผลค้นหาปกติ)
+          </p>
         </div>
 
         {/* Price */}

@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import Header from '@/components/Header'
 import Link from 'next/link'
+import { sendNotification } from '@/lib/push-notifications'
 
 export default function SellOfferPage() {
   const params = useParams()
@@ -96,6 +97,7 @@ export default function SellOfferPage() {
       setSubmitting(false)
       return
     }
+    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนสนใจขายบิบให้คุณ!', '/matches')
     setPhase('confirmed')
     setSubmitting(false)
   }
@@ -133,6 +135,7 @@ export default function SellOfferPage() {
       setSubmitting(false)
       return
     }
+    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนสนใจขายบิบให้คุณ!', '/matches')
     setPhase('confirmed')
     setSubmitting(false)
   }

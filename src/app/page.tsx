@@ -1,12 +1,15 @@
 import Link from 'next/link'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-server'
-import NearbyMapSection from '@/components/NearbyMapSection'
 
-export const revalidate = 60 // revalidate every 60 seconds
+export const dynamic = 'force-dynamic'
+export const revalidate = 60
 
 export default async function HomePage() {
   const supabase = await createClient()
+
+  // Auto-expire old listings
+  try { await supabase.rpc('expire_old_listings') } catch {}
 
   const today = new Date().toISOString().split('T')[0]
   const next7Days = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
@@ -77,15 +80,16 @@ export default async function HomePage() {
         </div>
 
         {/* Category Quick Links */}
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-6 gap-1.5">
           {[
-            { icon: '🏃', label: 'บิบถนน', cat: 'bib_road', bg: 'bg-blue-50', text: 'text-blue-700' },
-            { icon: '🥾', label: 'บิบเทรล', cat: 'bib_trail', bg: 'bg-green-50', text: 'text-green-700' },
-            { icon: '🏨', label: 'โรงแรม', cat: 'hotel', bg: 'bg-purple-50', text: 'text-purple-700' },
-            { icon: '🎽', label: 'อุปกรณ์', cat: 'gear', bg: 'bg-orange-50', text: 'text-orange-700' },
-            { icon: '👟', label: 'รองเท้า', cat: 'shoes', bg: 'bg-rose-50', text: 'text-rose-700' },
+            { icon: '🏃', label: 'บิบถนน', href: '/search?cat=bib_road', bg: 'bg-blue-50', text: 'text-blue-700' },
+            { icon: '🥾', label: 'บิบเทรล', href: '/search?cat=bib_trail', bg: 'bg-green-50', text: 'text-green-700' },
+            { icon: '🏨', label: 'โรงแรม', href: '/search?cat=hotel', bg: 'bg-purple-50', text: 'text-purple-700' },
+            { icon: '🎽', label: 'อุปกรณ์', href: '/search?cat=gear', bg: 'bg-orange-50', text: 'text-orange-700' },
+            { icon: '👟', label: 'รองเท้า', href: '/search?cat=shoes', bg: 'bg-rose-50', text: 'text-rose-700' },
+            { icon: '📍', label: 'ใกล้ฉัน', href: '/search?nearby=true', bg: 'bg-cyan-50', text: 'text-cyan-700' },
           ].map(c => (
-            <Link key={c.cat} href={`/search?cat=${c.cat}`}
+            <Link key={c.href} href={c.href}
               className={`flex flex-col items-center gap-1 py-3 rounded-xl ${c.bg} hover:shadow-sm transition`}>
               <span className="text-xl">{c.icon}</span>
               <span className={`text-[10px] font-semibold ${c.text}`}>{c.label}</span>
@@ -105,9 +109,6 @@ export default async function HomePage() {
           </div>
         )}
 
-        {/* Nearby Map Section */}
-        <NearbyMapSection />
-
         {/* Trending Events */}
         {trendingEvents.length > 0 && (
           <div>
@@ -125,7 +126,7 @@ export default async function HomePage() {
                 const rankColors = ['text-amber-500', 'text-gray-400', 'text-orange-400']
                 const rankBg = ['bg-amber-50 border-amber-100', 'bg-gray-50 border-gray-100', 'bg-orange-50 border-orange-100']
                 return (
-                  <Link key={ev.id} href={`/event?id=${ev.id}`}
+                  <Link key={ev.id} href={`/event/${ev.id}`}
                     className={`flex items-center gap-3 bg-white rounded-2xl p-3.5 shadow-sm border ${rankBg[idx]} hover:shadow-md transition-all group`}>
                     <div className={`text-2xl font-black w-8 text-center shrink-0 ${rankColors[idx]}`}>
                       {idx + 1}
@@ -173,7 +174,7 @@ export default async function HomePage() {
                 const daysLeft = Math.ceil((eventDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
 
                 return (
-                  <Link key={ev.id} href={`/event?id=${ev.id}`}
+                  <Link key={ev.id} href={`/event/${ev.id}`}
                     className="block w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-50 text-left hover:shadow-md hover:border-blue-100 transition-all group">
                     <div className="flex justify-between items-start">
                       <div className="flex-1">

@@ -4,6 +4,7 @@ import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import Header from '@/components/Header'
+import PushNotificationBanner from '@/components/PushNotificationBanner'
 
 export default function LoginWrapper() {
   return (
@@ -67,6 +68,7 @@ function LoginPage() {
           <h2 className="text-xl font-bold text-gray-800 mb-1">เข้าสู่ระบบสำเร็จ!</h2>
           <p className="text-gray-400 text-sm">กำลังพาไป...</p>
         </div>
+        <PushNotificationBanner />
       </div>
     )
   }

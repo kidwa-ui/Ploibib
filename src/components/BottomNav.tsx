@@ -9,7 +9,7 @@ const tabs = [
   { href: '/', label: 'หน้าแรก', icon: '🏠' },
   { href: '/search', label: 'ตลาด', icon: '🔍' },
   { href: '/create', label: 'ลงขาย', icon: '📤' },
-  { href: '/matches', label: 'แมทช์', icon: '🤝' },
+  { href: '/matches', label: 'แจ้งเตือน', icon: '🔔' },
   { href: '/profile', label: 'โปรไฟล์', icon: '👤' },
 ]
 
@@ -23,17 +23,32 @@ export default function BottomNav() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
 
-      const { count } = await supabase
-        .from('offers')
-        .select('*', { count: 'exact', head: true })
-        .eq('seller_id', user.id)
-        .eq('status', 'pending')
+      // Count pending offers + accepted offers needing action
+      const [pendingRes, acceptedRes] = await Promise.all([
+        supabase
+          .from('offers')
+          .select('*', { count: 'exact', head: true })
+          .or(`seller_id.eq.${user.id},buyer_id.eq.${user.id}`)
+          .eq('status', 'pending'),
+        supabase
+          .from('offers')
+          .select('buyer_id, seller_id, buyer_confirmed, seller_confirmed, delivery_method')
+          .or(`seller_id.eq.${user.id},buyer_id.eq.${user.id}`)
+          .eq('status', 'accepted'),
+      ])
 
-      setPendingCount(count || 0)
+      let actionNeeded = pendingRes.count || 0
+      // Count accepted offers where user hasn't confirmed or delivery not set up
+      ;(acceptedRes.data || []).forEach((o: any) => {
+        const isSeller = o.seller_id === user.id
+        const myConfirmed = isSeller ? o.seller_confirmed : o.buyer_confirmed
+        if (!myConfirmed) actionNeeded++
+      })
+
+      setPendingCount(actionNeeded)
     }
 
     checkOffers()
-    // Poll every 30 seconds
     const interval = setInterval(checkOffers, 30000)
     return () => clearInterval(interval)
   }, [pathname])

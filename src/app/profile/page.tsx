@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import Header from '@/components/Header'
 import Link from 'next/link'
+import { isPushSupported, getPushPermissionState, subscribeToPush, unsubscribeFromPush } from '@/lib/push-notifications'
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -19,6 +20,10 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+
+  // Push notification
+  const [pushState, setPushState] = useState<'granted' | 'denied' | 'default' | 'unsupported'>('unsupported')
+  const [pushLoading, setPushLoading] = useState(false)
 
   // Edit name
   const [editingName, setEditingName] = useState(false)
@@ -54,6 +59,22 @@ export default function ProfilePage() {
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    getPushPermissionState().then(setPushState)
+  }, [])
+
+  const handleTogglePush = async () => {
+    setPushLoading(true)
+    if (pushState === 'granted') {
+      await unsubscribeFromPush()
+      setPushState('default')
+    } else {
+      const ok = await subscribeToPush()
+      setPushState(ok ? 'granted' : 'denied')
+    }
+    setPushLoading(false)
+  }
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -183,10 +204,14 @@ export default function ProfilePage() {
         {/* Stats */}
         <div className="bg-white rounded-2xl p-4 shadow-sm">
           <h3 className="font-bold text-sm mb-3 text-gray-700">สถิติ</h3>
-          <div className="grid grid-cols-3 gap-4 text-center">
+          <div className="grid grid-cols-4 gap-3 text-center">
             <div>
               <div className="text-2xl font-extrabold text-blue-600">{stats?.completed_deals || 0}</div>
               <div className="text-[10px] text-gray-400 mt-0.5">ดีลสำเร็จ</div>
+            </div>
+            <div>
+              <div className="text-2xl font-extrabold text-purple-500">{stats?.deals_with_unique_users || 0}</div>
+              <div className="text-[10px] text-gray-400 mt-0.5">คู่ค้า</div>
             </div>
             <div>
               <div className="text-2xl font-extrabold text-gray-300">{stats?.cancelled_deals || 0}</div>
@@ -210,6 +235,11 @@ export default function ProfilePage() {
               />
             </div>
           </div>
+          {(stats?.no_response_count || 0) > 0 && (
+            <div className="mt-2 text-[10px] text-red-400 text-center">
+              ⚠️ ไม่ตอบกลับ {stats.no_response_count} ครั้ง
+            </div>
+          )}
         </div>
 
         {/* Active listings */}
@@ -252,6 +282,27 @@ export default function ProfilePage() {
             </div>
           )}
         </div>
+
+        {/* Push Notification Status */}
+        {isPushSupported() && (
+          <div className="bg-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">{pushState === 'granted' ? '🔔' : '🔕'}</span>
+              <div>
+                <div className="text-sm font-semibold text-gray-800">แจ้งเตือน</div>
+                <div className="text-[10px] text-gray-400">
+                  {pushState === 'granted' ? 'เปิดอยู่' : pushState === 'denied' ? 'ถูกบล็อก — เปิดในตั้งค่าเบราว์เซอร์' : 'ปิดอยู่'}
+                </div>
+              </div>
+            </div>
+            {pushState !== 'denied' && (
+              <button onClick={handleTogglePush} disabled={pushLoading}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${pushState === 'granted' ? 'bg-gray-100 text-gray-500' : 'bg-blue-600 text-white'}`}>
+                {pushLoading ? '...' : pushState === 'granted' ? 'ปิด' : 'เปิด'}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Quick links */}
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden">

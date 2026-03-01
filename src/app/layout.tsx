@@ -1,13 +1,6 @@
 import type { Metadata, Viewport } from 'next'
-import { Prompt } from 'next/font/google'
 import './globals.css'
 import BottomNav from '@/components/BottomNav'
-
-const prompt = Prompt({
-  subsets: ['latin', 'thai'],
-  weight: ['300', '400', '500', '600', '700', '800'],
-  display: 'swap',
-})
 
 export const metadata: Metadata = {
   title: 'PloiBib | ปล่อยบิบ',
@@ -23,8 +16,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" className={prompt.className}>
-      <body className="bg-gray-100 antialiased">
+    <html lang="th">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+      </head>
+      <body className="bg-gray-100 antialiased font-[Prompt,system-ui,-apple-system,sans-serif]">
         <div className="flex justify-center min-h-screen">
           <div className="w-full max-w-md bg-gray-50 min-h-screen relative shadow-2xl shadow-gray-300/50">
             {children}
