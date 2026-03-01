@@ -143,29 +143,38 @@ export default function NotificationsPage() {
   const handleConfirm = async (offerId: string, myConfirmField: 'buyer' | 'seller') => {
     setProcessing(offerId)
     const field = myConfirmField === 'buyer' ? 'buyer_confirmed' : 'seller_confirmed'
-    const { error: updateError } = await supabase.from('offers').update({ [field]: true }).eq('id', offerId)
 
-    if (updateError) {
-      setProcessing(null)
-      return
-    }
+    try {
+      const res = await fetch('/api/confirm-offer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ offerId, role: myConfirmField }),
+      })
 
-    // Optimistic UI update: immediately reflect the confirmation in local state
-    setItems(prev => prev.map(item => {
-      if (item.id !== offerId) return item
-      return { ...item, [field]: true }
-    }))
+      const result = await res.json()
 
-    // Send notification to the other party
-    const offer = items.find(o => o.id === offerId)
-    if (offer) {
-      const otherUserId = myConfirmField === 'buyer' ? offer.seller_id : offer.buyer_id
-      const otherConfirmed = myConfirmField === 'buyer' ? offer.seller_confirmed : offer.buyer_confirmed
-      if (otherConfirmed) {
-        sendNotification(otherUserId, 'PloiBib', '🏃 ดีลสำเร็จ!', '/matches')
-      } else {
-        sendNotification(otherUserId, 'PloiBib', '✓ อีกฝ่ายยืนยันแล้ว รอคุณยืนยัน', '/matches')
+      if (!res.ok) {
+        alert('ยืนยันไม่สำเร็จ: ' + (result.error || 'เกิดข้อผิดพลาด'))
+        setProcessing(null)
+        return
       }
+
+      // Optimistic UI update
+      if (result.bothConfirmed) {
+        setItems(prev => prev.map(item => {
+          if (item.id !== offerId) return item
+          return { ...item, buyer_confirmed: true, seller_confirmed: true, status: 'completed' }
+        }))
+        sendNotification(result.otherUserId, 'PloiBib', '🏃 ดีลสำเร็จ!', '/matches')
+      } else {
+        setItems(prev => prev.map(item => {
+          if (item.id !== offerId) return item
+          return { ...item, [field]: true }
+        }))
+        sendNotification(result.otherUserId, 'PloiBib', '✓ อีกฝ่ายยืนยันแล้ว รอคุณยืนยัน', '/matches')
+      }
+    } catch {
+      alert('เกิดข้อผิดพลาดในการยืนยัน กรุณาลองใหม่')
     }
 
     setProcessing(null)
