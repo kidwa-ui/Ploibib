@@ -355,12 +355,15 @@ export default function NotificationsPage() {
                     )}
                   </div>
 
-                  <Link href={`/profile/${counterpartyId}`} className="shrink-0" onClick={e => e.stopPropagation()}>
+                  <Link href={`/profile/${counterpartyId}`} className="shrink-0 flex flex-col items-center gap-1" onClick={e => e.stopPropagation()}>
                     {counterparty?.avatar_url ? (
                       <img src={counterparty.avatar_url} alt="" className="w-8 h-8 rounded-full object-cover" />
                     ) : (
                       <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-xs">🏃</div>
                     )}
+                    <span className="text-[10px] text-blue-500 font-medium max-w-[60px] truncate hover:underline">
+                      {counterparty?.display_name || 'ผู้ใช้'}
+                    </span>
                   </Link>
                 </div>
 
