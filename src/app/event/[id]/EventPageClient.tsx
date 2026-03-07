@@ -157,12 +157,16 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
     </div>
   )
 
-  const distancesWithListings = new Set(listings.map((l: any) => l.distance).filter(Boolean))
+  // Separate hotel listings (no distance) from bib listings
+  const hotelListings = listings.filter((l: any) => l.category === 'hotel')
+  const bibListings = listings.filter((l: any) => l.category !== 'hotel')
+
+  const distancesWithListings = new Set(bibListings.map((l: any) => l.distance).filter(Boolean))
   const allDistances: string[] = event.available_distances?.length > 0
     ? event.available_distances.filter((d: string) => distancesWithListings.has(d))
     : ([...distancesWithListings].sort() as string[])
 
-  const dist = listings.filter((l: any) => l.distance === activeDistance)
+  const dist = bibListings.filter((l: any) => l.distance === activeDistance)
   const sells = dist.filter((l: any) => l.type === 'sell')
   const buys = dist.filter((l: any) => l.type === 'buy')
 
@@ -265,6 +269,64 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
           </div>
         ) : (
           <div className="text-center py-8 text-gray-400 text-sm">เลือกระยะทางเพื่อดู Order Book</div>
+        )}
+
+        {/* Hotel listings section */}
+        {hotelListings.length > 0 && (
+          <div className="space-y-2">
+            <div className="bg-purple-600 text-white rounded-xl p-2.5 text-center">
+              <div className="font-bold text-sm">🏨 โรงแรม</div>
+              <div className="text-[10px] text-purple-200">{hotelListings.length} รายการ</div>
+            </div>
+            <div className="space-y-2">
+              {hotelListings.map((l: any) => {
+                const user = l.users
+                const level = repLevel(l._stats)
+                const rep = repLabel[level]
+                return (
+                  <div key={l.id} className="bg-white rounded-xl border border-gray-100 p-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center text-lg shrink-0">🏨</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-bold text-gray-800 truncate">{l.hotel_name || 'โรงแรม'}</div>
+                        {l.room_type && <div className="text-xs text-gray-400">ห้อง: {l.room_type}</div>}
+                        {l.max_guests && <div className="text-xs text-gray-400">รองรับ {l.max_guests} คน</div>}
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="font-extrabold text-sm text-purple-600">
+                            {l.price_mode === 'hidden' ? '🔒 ราคาซ่อน' : `฿${l.asking_price?.toLocaleString()}`}
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${l.type === 'sell' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
+                            {l.type === 'sell' ? 'ขาย' : 'หา'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1.5">
+                          <Link href={`/profile/${l.user_id}`} className="shrink-0">
+                            {user?.avatar_url
+                              ? <img src={user.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
+                              : <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px]">🏃</div>
+                            }
+                          </Link>
+                          <span className="text-[11px] text-gray-400 truncate">{user?.display_name}</span>
+                          {level !== 'new' && <span className={`w-1.5 h-1.5 rounded-full ${rep.dot}`} />}
+                        </div>
+                      </div>
+                      {l.type === 'sell' ? (
+                        <Link href={`/offer/${l.id}`}
+                          className="shrink-0 px-3 py-2 bg-purple-600 text-white text-[10px] font-bold rounded-lg hover:bg-purple-700 transition self-center">
+                          สนใจ →
+                        </Link>
+                      ) : (
+                        <Link href={`/sell-offer/${l.id}`}
+                          className="shrink-0 px-3 py-2 bg-emerald-600 text-white text-[10px] font-bold rounded-lg hover:bg-emerald-700 transition self-center">
+                          เสนอ →
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
         )}
 
         <Link href={`/create?event=${eventId}${activeDistance ? `&distance=${activeDistance}` : ''}`}

@@ -50,31 +50,28 @@ export async function POST(req: Request) {
     const adminSupabase = getAdminSupabase()
     const db = adminSupabase || supabase
 
+    // Check if the other party already confirmed
+    const otherField = role === 'buyer' ? 'seller_confirmed' : 'buyer_confirmed'
+    const otherAlreadyConfirmed = offer[otherField as keyof typeof offer] === true
+
+    // If both will be confirmed, update everything in a single query
+    // to avoid trigger/constraint issues
+    const updatePayload: Record<string, any> = { [field]: true }
+    if (otherAlreadyConfirmed) {
+      updatePayload.status = 'completed'
+      updatePayload.completed_at = new Date().toISOString()
+    }
+
     const { error: updateError } = await db
       .from('offers')
-      .update({ [field]: true })
+      .update(updatePayload)
       .eq('id', offerId)
 
     if (updateError) {
       return Response.json({ error: updateError.message }, { status: 400 })
     }
 
-    // Check if both confirmed now
-    const otherField = role === 'buyer' ? 'seller_confirmed' : 'buyer_confirmed'
-    const otherAlreadyConfirmed = offer[otherField as keyof typeof offer]
-    const bothConfirmed = otherAlreadyConfirmed === true
-
-    if (bothConfirmed) {
-      // Try to mark as completed (best effort, ignore errors)
-      try {
-        await db
-          .from('offers')
-          .update({ status: 'completed', completed_at: new Date().toISOString() })
-          .eq('id', offerId)
-      } catch {
-        // Ignore - deal is effectively completed via both confirmations
-      }
-    }
+    const bothConfirmed = otherAlreadyConfirmed
 
     return Response.json({
       ok: true,

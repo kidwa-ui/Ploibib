@@ -34,6 +34,7 @@ function SearchPage() {
   const [events, setEvents] = useState<any[]>([])
   const [listings, setListings] = useState<any[]>([])
   const [listingCounts, setListingCounts] = useState<Record<string, { sell: number; buy: number }>>({})
+  const [categoryEventCounts, setCategoryEventCounts] = useState<Record<string, Record<string, { sell: number; buy: number }>>>({})
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -45,7 +46,7 @@ function SearchPage() {
   const [gearFilter, setGearFilter] = useState<'all' | 'sell' | 'rent'>('all')
 
   // View mode
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('map')
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
 
   // Nearby mode
   const [nearbyMode, setNearbyMode] = useState(paramNearby)
@@ -96,25 +97,32 @@ function SearchPage() {
         .eq('status', 'waiting'),
     ])
 
-    // Build event listing count map
+    // Build event listing count map (overall + per-category)
     const countMap: Record<string, { sell: number; buy: number }> = {}
+    const catEvCounts: Record<string, Record<string, { sell: number; buy: number }>> = {}
     const catCounts: Record<string, number> = {}
 
     const allListings = listRes.data || []
     allListings.forEach((l: any) => {
+      const cat = l.category || 'bib_road'
       // Event counts (for bib/hotel categories)
       if (l.event_id) {
         if (!countMap[l.event_id]) countMap[l.event_id] = { sell: 0, buy: 0 }
         countMap[l.event_id][l.type as 'sell' | 'buy']++
+
+        // Per-category event counts
+        if (!catEvCounts[cat]) catEvCounts[cat] = {}
+        if (!catEvCounts[cat][l.event_id]) catEvCounts[cat][l.event_id] = { sell: 0, buy: 0 }
+        catEvCounts[cat][l.event_id][l.type as 'sell' | 'buy']++
       }
       // Category counts
-      const cat = l.category || 'bib_road'
       catCounts[cat] = (catCounts[cat] || 0) + 1
     })
 
     setEvents(evRes.data || [])
     setListings(allListings)
     setListingCounts(countMap)
+    setCategoryEventCounts(catEvCounts)
     setCategoryCounts(catCounts)
     setLoading(false)
   }
@@ -123,6 +131,14 @@ function SearchPage() {
   const isEventBased = activeCategory === 'all' || activeCategory === 'bib_road' || activeCategory === 'bib_trail' || activeCategory === 'hotel'
 
   const filteredEvents = events.filter(ev => {
+    // When a specific event-based category is selected, only show events with listings in that category
+    if (activeCategory !== 'all') {
+      const catEventCounts = categoryEventCounts[activeCategory]
+      if (!catEventCounts || !catEventCounts[ev.id]) return false
+      const catTotal = catEventCounts[ev.id].sell + catEventCounts[ev.id].buy
+      if (catTotal === 0) return false
+    }
+
     if (!searchQuery.trim()) return true
     const q = searchQuery.toLowerCase()
     return (
@@ -322,7 +338,10 @@ function SearchPage() {
               ) : (
                 <div className="space-y-3">
                   {filteredEvents.map((ev: any) => {
-                    const counts = listingCounts[ev.id] || { sell: 0, buy: 0 }
+                    // Show category-specific counts when a category is selected
+                    const counts = activeCategory !== 'all' && categoryEventCounts[activeCategory]?.[ev.id]
+                      ? categoryEventCounts[activeCategory][ev.id]
+                      : (listingCounts[ev.id] || { sell: 0, buy: 0 })
                     const total = counts.sell + counts.buy
                     const eventDate = new Date(ev.event_date).toLocaleDateString('th-TH', {
                       day: 'numeric', month: 'short', year: 'numeric',
