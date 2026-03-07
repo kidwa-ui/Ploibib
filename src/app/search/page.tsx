@@ -45,6 +45,9 @@ function SearchPage() {
   )
   const [gearFilter, setGearFilter] = useState<'all' | 'sell' | 'rent'>('all')
 
+  // Sort by date
+  const [dateSortAsc, setDateSortAsc] = useState(true) // true = soonest first (ascending)
+
   // View mode
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
 
@@ -147,6 +150,10 @@ function SearchPage() {
       ev.province?.toLowerCase().includes(q) ||
       ev.venue?.toLowerCase().includes(q)
     )
+  }).sort((a, b) => {
+    const dateA = new Date(a.event_date).getTime()
+    const dateB = new Date(b.event_date).getTime()
+    return dateSortAsc ? dateA - dateB : dateB - dateA
   })
 
   // For non-event categories (gear, shoes), filter listings directly
@@ -171,6 +178,10 @@ function SearchPage() {
     }
 
     return true
+  }).sort((a, b) => {
+    const dateA = new Date(a.created_at).getTime()
+    const dateB = new Date(b.created_at).getTime()
+    return dateSortAsc ? dateA - dateB : dateB - dateA
   })
 
   const totalCount = Object.values(categoryCounts).reduce((a, b) => a + b, 0)
@@ -214,11 +225,17 @@ function SearchPage() {
             </button>
           </div>
           {viewMode === 'list' && (
-            <button onClick={() => setNearbyMode(!nearbyMode)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition border flex items-center gap-1
-                ${nearbyMode ? 'bg-cyan-600 text-white border-transparent' : 'bg-white text-gray-500 border-gray-100'}`}>
-              📍 {nearbyMode ? 'ใกล้ฉัน (เปิด)' : 'ใกล้ฉัน'}
-            </button>
+            <>
+              <button onClick={() => setNearbyMode(!nearbyMode)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition border flex items-center gap-1
+                  ${nearbyMode ? 'bg-cyan-600 text-white border-transparent' : 'bg-white text-gray-500 border-gray-100'}`}>
+                📍 {nearbyMode ? 'ใกล้ฉัน (เปิด)' : 'ใกล้ฉัน'}
+              </button>
+              <button onClick={() => setDateSortAsc(!dateSortAsc)}
+                className="px-3 py-1.5 rounded-full text-xs font-semibold transition border bg-white text-gray-500 border-gray-100 flex items-center gap-1">
+                📅 วันที่ {dateSortAsc ? '↑ ใกล้สุด' : '↓ ไกลสุด'}
+              </button>
+            </>
           )}
         </div>
 

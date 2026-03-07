@@ -30,6 +30,15 @@ export default function ProfilePage() {
   const [nameInput, setNameInput] = useState('')
   const [savingName, setSavingName] = useState(false)
 
+  // Stats detail modal
+  const [statsModal, setStatsModal] = useState<'completed' | 'partners' | 'cancelled' | null>(null)
+  const [statsOffers, setStatsOffers] = useState<any[]>([])
+  const [statsLoading, setStatsLoading] = useState(false)
+
+  // Reviews
+  const [myReviews, setMyReviews] = useState<any[]>([])
+  const [showAllReviews, setShowAllReviews] = useState(false)
+
   const load = useCallback(async () => {
     if (loaded.current) return
     loaded.current = true
@@ -37,7 +46,7 @@ export default function ProfilePage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { setLoading(false); return }
       setUser(user)
-      const [pRes, sRes, lRes] = await Promise.all([
+      const [pRes, sRes, lRes, rRes] = await Promise.all([
         supabase.from('users').select('*').eq('id', user.id).single(),
         supabase.from('user_stats').select('*').eq('user_id', user.id).single(),
         supabase.from('listings')
@@ -46,6 +55,11 @@ export default function ProfilePage() {
           .eq('status', 'waiting')
           .order('created_at', { ascending: false })
           .limit(5),
+        supabase.from('reviews')
+          .select('*, reviewer:reviewer_id ( display_name, avatar_url )')
+          .eq('reviewed_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(20),
       ])
       if (pRes.data) {
         setProfile(pRes.data)
@@ -54,6 +68,7 @@ export default function ProfilePage() {
       }
       if (sRes.data) setStats(sRes.data)
       if (lRes.data) setMyListings(lRes.data)
+      setMyReviews(rRes.data || [])
     } catch (e) { console.error(e) }
     setLoading(false)
   }, [])
@@ -103,6 +118,42 @@ export default function ProfilePage() {
     setProfile((p: any) => ({ ...p, display_name: nameInput.trim() }))
     setSavingName(false)
     setEditingName(false)
+  }
+
+  const openStatsModal = async (type: 'completed' | 'partners' | 'cancelled') => {
+    if (!user) return
+    setStatsModal(type)
+    setStatsLoading(true)
+
+    let query = supabase.from('offers')
+      .select('*, listings ( id, type, distance, category, events ( name, event_date ) ), buyer:buyer_id ( display_name, avatar_url ), seller:seller_id ( display_name, avatar_url )')
+      .order('updated_at', { ascending: false })
+
+    if (type === 'completed') {
+      query = query.eq('status', 'completed').or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
+    } else if (type === 'cancelled') {
+      query = query.eq('status', 'cancelled').or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
+    } else {
+      // partners: completed deals, will deduplicate by unique user
+      query = query.eq('status', 'completed').or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
+    }
+
+    const { data } = await query.limit(50)
+    let offers = data || []
+
+    if (type === 'partners') {
+      // Deduplicate by unique counterparty, keep most recent
+      const seen = new Set<string>()
+      offers = offers.filter(o => {
+        const otherId = o.buyer_id === user.id ? o.seller_id : o.buyer_id
+        if (seen.has(otherId)) return false
+        seen.add(otherId)
+        return true
+      })
+    }
+
+    setStatsOffers(offers)
+    setStatsLoading(false)
   }
 
   const handleLogout = async () => {
@@ -205,18 +256,21 @@ export default function ProfilePage() {
         <div className="bg-white rounded-2xl p-4 shadow-sm">
           <h3 className="font-bold text-sm mb-3 text-gray-700">สถิติ</h3>
           <div className="grid grid-cols-4 gap-3 text-center">
-            <div>
+            <button onClick={() => openStatsModal('completed')} className="hover:bg-blue-50 rounded-xl py-1 transition">
               <div className="text-2xl font-extrabold text-blue-600">{stats?.completed_deals || 0}</div>
               <div className="text-[10px] text-gray-400 mt-0.5">ดีลสำเร็จ</div>
-            </div>
-            <div>
+              <div className="text-[9px] text-blue-400 mt-0.5">ดูประวัติ →</div>
+            </button>
+            <button onClick={() => openStatsModal('partners')} className="hover:bg-purple-50 rounded-xl py-1 transition">
               <div className="text-2xl font-extrabold text-purple-500">{stats?.deals_with_unique_users || 0}</div>
               <div className="text-[10px] text-gray-400 mt-0.5">คู่ค้า</div>
-            </div>
-            <div>
+              <div className="text-[9px] text-purple-400 mt-0.5">ดูประวัติ →</div>
+            </button>
+            <button onClick={() => openStatsModal('cancelled')} className="hover:bg-gray-100 rounded-xl py-1 transition">
               <div className="text-2xl font-extrabold text-gray-300">{stats?.cancelled_deals || 0}</div>
               <div className="text-[10px] text-gray-400 mt-0.5">ยกเลิก</div>
-            </div>
+              <div className="text-[9px] text-gray-400 mt-0.5">ดูประวัติ →</div>
+            </button>
             <div>
               <div className="text-2xl font-extrabold text-emerald-500">{repScore}</div>
               <div className="text-[10px] text-gray-400 mt-0.5">คะแนน</div>
@@ -344,10 +398,140 @@ export default function ProfilePage() {
           </div>
         </div>
 
+        {/* My Reviews */}
+        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-gray-50">
+            <h3 className="font-bold text-sm text-gray-700">
+              รีวิวที่ได้รับ ({myReviews.length})
+            </h3>
+          </div>
+          {myReviews.length === 0 ? (
+            <div className="p-6 text-center">
+              <div className="text-3xl mb-2">⭐</div>
+              <p className="text-sm text-gray-400">ยังไม่มีรีวิว</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-50">
+              {(showAllReviews ? myReviews : myReviews.slice(0, 3)).map((review: any) => {
+                const reviewer = review.reviewer
+                const reviewDate = new Date(review.created_at).toLocaleDateString('th-TH', {
+                  day: 'numeric', month: 'short', year: 'numeric',
+                })
+                return (
+                  <div key={review.id} className="p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Link href={`/profile/${review.reviewer_id}`} className="shrink-0">
+                        {reviewer?.avatar_url ? (
+                          <img src={reviewer.avatar_url} alt="" className="w-7 h-7 rounded-full object-cover" />
+                        ) : (
+                          <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-xs">🏃</div>
+                        )}
+                      </Link>
+                      <div className="flex-1 min-w-0">
+                        <Link href={`/profile/${review.reviewer_id}`} className="text-xs font-semibold text-gray-800 hover:text-blue-600 truncate block">
+                          {reviewer?.display_name || 'ผู้ใช้'}
+                        </Link>
+                        <div className="text-[10px] text-gray-400">{reviewDate}</div>
+                      </div>
+                      <div className="flex gap-0.5 shrink-0">
+                        {[1,2,3,4,5].map(i => (
+                          <svg key={i} className={`w-3.5 h-3.5 ${i <= review.rating ? 'text-amber-400 fill-amber-400' : 'text-gray-200 fill-gray-200'}`} viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                          </svg>
+                        ))}
+                      </div>
+                    </div>
+                    {review.comment && (
+                      <p className="text-sm text-gray-600 leading-relaxed">{review.comment}</p>
+                    )}
+                  </div>
+                )
+              })}
+              {myReviews.length > 3 && !showAllReviews && (
+                <button onClick={() => setShowAllReviews(true)}
+                  className="w-full p-3 text-center text-xs text-blue-600 font-semibold hover:bg-gray-50 transition">
+                  ดูรีวิวทั้งหมด ({myReviews.length}) →
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
         <button onClick={handleLogout} className="w-full py-3 rounded-xl border border-red-200 text-red-400 font-semibold text-sm hover:bg-red-50 transition">
           ออกจากระบบ
         </button>
       </div>
+
+      {/* Stats Detail Modal */}
+      {statsModal && (
+        <div className="fixed inset-0 bg-black/50 z-[100] flex items-end justify-center" onClick={() => setStatsModal(null)}>
+          <div className="w-full max-w-md bg-white rounded-t-3xl p-6 space-y-4 animate-slide-up max-h-[75vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="text-center">
+              <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-4" />
+              <h3 className="text-lg font-bold text-gray-800">
+                {statsModal === 'completed' && 'ดีลสำเร็จ'}
+                {statsModal === 'partners' && 'คู่ค้า'}
+                {statsModal === 'cancelled' && 'รายการที่ยกเลิก'}
+              </h3>
+            </div>
+
+            {statsLoading ? (
+              <div className="py-8 flex justify-center">
+                <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+              </div>
+            ) : statsOffers.length === 0 ? (
+              <div className="text-center py-8">
+                <div className="text-3xl mb-2">📭</div>
+                <p className="text-sm text-gray-400">ยังไม่มีรายการ</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {statsOffers.map((offer: any) => {
+                  const otherId = offer.buyer_id === user?.id ? offer.seller_id : offer.buyer_id
+                  const other = offer.buyer_id === user?.id ? offer.seller : offer.buyer
+                  const ev = offer.listings?.events
+                  const dateStr = new Date(offer.updated_at || offer.created_at).toLocaleDateString('th-TH', {
+                    day: 'numeric', month: 'short', year: 'numeric',
+                  })
+                  return (
+                    <div key={offer.id} className="bg-gray-50 rounded-xl p-3">
+                      <div className="flex items-center gap-3">
+                        <Link href={`/profile/${otherId}`} className="shrink-0">
+                          {other?.avatar_url ? (
+                            <img src={other.avatar_url} alt="" className="w-9 h-9 rounded-full object-cover" />
+                          ) : (
+                            <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-sm">🏃</div>
+                          )}
+                        </Link>
+                        <div className="flex-1 min-w-0">
+                          <Link href={`/profile/${otherId}`} className="text-sm font-semibold text-gray-800 hover:text-blue-600 truncate block">
+                            {other?.display_name || 'ผู้ใช้'}
+                          </Link>
+                          <div className="text-xs text-gray-400">
+                            {ev?.name || offer.listings?.category || ''} {offer.listings?.distance && `• ${offer.listings.distance}`}
+                          </div>
+                          <div className="text-[10px] text-gray-300">{dateStr}</div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-sm font-bold text-blue-600">฿{offer.offer_price?.toLocaleString()}</div>
+                          <div className={`text-[10px] font-semibold ${offer.status === 'completed' ? 'text-emerald-500' : 'text-gray-400'}`}>
+                            {offer.status === 'completed' ? 'สำเร็จ' : 'ยกเลิก'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            <button onClick={() => setStatsModal(null)}
+              className="w-full py-3 border border-gray-200 rounded-xl text-sm font-semibold text-gray-500">
+              ปิด
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
