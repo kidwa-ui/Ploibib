@@ -3,6 +3,13 @@
 -- Enable trigram extension for fuzzy text search
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
+-- series_name: optional grouping field for recurring race series
+-- Must be added BEFORE the function below references it
+ALTER TABLE events ADD COLUMN IF NOT EXISTS series_name varchar(255);
+
+-- Index on series_name for filtering/grouping queries
+CREATE INDEX IF NOT EXISTS events_series_name_idx ON events (series_name) WHERE series_name IS NOT NULL;
+
 -- GIN index on event name (Thai) for fast trigram similarity queries
 CREATE INDEX IF NOT EXISTS events_name_trgm_idx ON events USING GIN (name gin_trgm_ops);
 
@@ -54,9 +61,3 @@ LANGUAGE sql STABLE AS $$
   LIMIT result_limit;
 $$;
 
--- series_name: optional grouping field for recurring race series
--- e.g. "Laguna Phuket Marathon" groups 2023/2024/2025 editions together
-ALTER TABLE events ADD COLUMN IF NOT EXISTS series_name varchar(255);
-
--- Index on series_name for filtering/grouping queries
-CREATE INDEX IF NOT EXISTS events_series_name_idx ON events (series_name) WHERE series_name IS NOT NULL;
