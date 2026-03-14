@@ -60,6 +60,7 @@ function CreateListingPage() {
   // Bib-specific
   const [distance, setDistance] = useState('')
   const [customDistance, setCustomDistance] = useState('')
+  const [bibNumber, setBibNumber] = useState('')
   const [bibChecked, setBibChecked] = useState(true)
   const [bibGender, setBibGender] = useState('ชาย')
   const [shirtChecked, setShirtChecked] = useState(false)
@@ -280,6 +281,24 @@ function CreateListingPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/login?redirect=/create'); return }
 
+    // Check for duplicate bib number (if provided)
+    if ((category === 'bib_road' || category === 'bib_trail') && type === 'sell' && bibNumber.trim()) {
+      const finalDist = distance === 'อื่นๆ' ? customDistance : distance
+      const { data: existingBib } = await supabase
+        .from('listings')
+        .select('id')
+        .eq('event_id', selectedEvent!.id)
+        .eq('distance', finalDist)
+        .eq('bib_number', bibNumber.trim())
+        .eq('status', 'waiting')
+        .single()
+      if (existingBib) {
+        setError(`เลขบิบ ${bibNumber.trim()} ถูกลงในงาน ${finalDist} แล้ว กรุณาตรวจสอบ`)
+        setLoading(false)
+        return
+      }
+    }
+
     // Rate limiting: max 3 listings per day
     const todayStart = new Date()
     todayStart.setHours(0, 0, 0, 0)
@@ -368,6 +387,7 @@ function CreateListingPage() {
 
     // Category-specific fields
     if (isBib) {
+      insertData.bib_number = type === 'sell' && bibNumber.trim() ? bibNumber.trim() : null
       insertData.event_id = selectedEvent.id
       insertData.distance = finalDistance
       insertData.includes_bib = type === 'sell' ? bibChecked : true
@@ -408,6 +428,24 @@ function CreateListingPage() {
     // Auto-match hidden price listings
     if (newListing?.id && priceMode === 'hidden') {
       Promise.resolve(supabase.rpc('auto_match_listing', { new_listing_id: newListing.id })).catch(() => {})
+    }
+
+    // Notify event subscribers (fire-and-forget)
+    if (newListing?.id && selectedEvent && (category === 'bib_road' || category === 'bib_trail')) {
+      const finalDist = distance === 'อื่นๆ' ? customDistance : distance
+      fetch('/api/notify-event-subscribers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventId: selectedEvent.id,
+          eventName: selectedEvent.name,
+          distance: finalDist,
+          type,
+          price: askingPrice,
+          priceMode,
+          posterUserId: user.id,
+        }),
+      }).catch(() => {})
     }
 
     setSuccess(true)
@@ -675,6 +713,24 @@ function CreateListingPage() {
                 </div>
               )}
             </>
+          )}
+
+          {/* Bib Number (optional, sell only) */}
+          {(category === 'bib_road' || category === 'bib_trail') && type === 'sell' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                เลขบิบ
+                <span className="text-[10px] text-gray-400 font-normal ml-1">(ไม่บังคับ — ป้องกันการลงซ้ำ)</span>
+              </label>
+              <input
+                type="text"
+                value={bibNumber}
+                onChange={e => setBibNumber(e.target.value)}
+                placeholder="เช่น 1234 (ถ้าทราบแล้ว)"
+                className="w-full p-3 border border-gray-200 rounded-xl text-sm"
+                maxLength={20}
+              />
+            </div>
           )}
 
           {/* ── HOTEL FIELDS ── */}
