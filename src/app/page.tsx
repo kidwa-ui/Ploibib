@@ -154,7 +154,7 @@ export default async function HomePage() {
                 const rankColors = ['text-amber-500', 'text-gray-400', 'text-orange-400']
                 const rankBg = ['bg-amber-50 border-amber-100', 'bg-gray-50 border-gray-100', 'bg-orange-50 border-orange-100']
                 return (
-                  <Link key={ev.id} href={`/event/${ev.id}`}
+                  <Link key={ev.id} href={`/event/${ev.slug || ev.id}`}
                     className={`flex items-center gap-3 bg-white rounded-2xl p-3.5 shadow-sm border ${rankBg[idx]} hover:shadow-md transition-all group`}>
                     <div className={`text-2xl font-black w-8 text-center shrink-0 ${rankColors[idx]}`}>
                       {idx + 1}
@@ -202,7 +202,7 @@ export default async function HomePage() {
                 const daysLeft = Math.ceil((eventDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
 
                 return (
-                  <Link key={ev.id} href={`/event/${ev.id}`}
+                  <Link key={ev.id} href={`/event/${ev.slug || ev.id}`}
                     className="block w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-50 text-left hover:shadow-md hover:border-blue-100 transition-all group">
                     <div className="flex justify-between items-start">
                       <div className="flex-1">

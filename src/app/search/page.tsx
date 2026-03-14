@@ -365,7 +365,7 @@ function SearchPage() {
                     })
 
                     return (
-                      <Link key={ev.id} href={`/event/${ev.id}`}
+                      <Link key={ev.id} href={`/event/${ev.slug || ev.id}`}
                         className="block w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-50 text-left hover:shadow-md hover:border-blue-100 transition-all group">
                         <div className="flex justify-between items-start">
                           <div className="flex-1 min-w-0">
