@@ -145,11 +145,37 @@ function CreateListingPage() {
     return () => document.removeEventListener('mousedown', handleClick)
   }, [])
 
-  const filteredEvents = events.filter(e => {
-    const q = eventSearch.toLowerCase().trim()
-    if (!q) return true
-    return e.name?.toLowerCase().includes(q) || e.name_en?.toLowerCase().includes(q) || e.province?.toLowerCase().includes(q)
-  })
+    // Trigram similarity for fuzzy event search
+  function trigramSim(a: string, b: string): number {
+    if (!a || !b) return 0
+    const trigrams = (s: string) => {
+      const p = `  ${s.toLowerCase()}  `
+      const set = new Set<string>()
+      for (let i = 0; i < p.length - 2; i++) set.add(p.slice(i, i + 3))
+      return set
+    }
+    const ta = trigrams(a), tb = trigrams(b)
+    let n = 0; ta.forEach(t => { if (tb.has(t)) n++ })
+    return (2 * n) / (ta.size + tb.size)
+  }
+
+  const filteredEvents = (() => {
+    const q = eventSearch.trim()
+    if (!q) return events
+    const ql = q.toLowerCase()
+    return events
+      .map(e => {
+        const exactMatch = e.name?.toLowerCase().includes(ql) || e.name_en?.toLowerCase().includes(ql) || e.province?.toLowerCase().includes(ql)
+        const sim = Math.max(
+          trigramSim(q, e.name || ''),
+          trigramSim(q, e.name_en || ''),
+          trigramSim(q, e.province || ''),
+        )
+        return { ...e, _score: exactMatch ? 1 : sim }
+      })
+      .filter(e => e._score > 0.1)
+      .sort((a, b) => b._score - a._score)
+  })()
 
   const availableDistances = selectedEvent?.available_distances?.length > 0
     ? [...selectedEvent.available_distances] : DEFAULT_DISTANCES
@@ -256,6 +282,15 @@ function CreateListingPage() {
       const finalDistance = distance === 'อื่นๆ' ? customDistance : distance
       if (!selectedEvent || !finalDistance || !askingPrice) {
         setError('กรุณากรอกข้อมูลให้ครบ: งานวิ่ง, ระยะทาง, ราคา')
+        return
+      }
+      // Validate distance is in event's available_distances
+      if (
+        selectedEvent.available_distances?.length > 0 &&
+        distance !== 'อื่นๆ' &&
+        !selectedEvent.available_distances.includes(finalDistance)
+      ) {
+        setError(`ระยะทาง "${finalDistance}" ไม่ถูกต้องสำหรับงานนี้ กรุณาเลือกระยะทางที่มีในงาน`)
         return
       }
     } else if (category === 'hotel') {
@@ -400,18 +435,15 @@ function CreateListingPage() {
       insertData.includes_other = type === 'sell' && otherChecked && otherText ? otherText : null
     } else if (category === 'hotel') {
       insertData.event_id = selectedEvent.id
-      insertData.distance = roomType || 'hotel'
       insertData.hotel_name = hotelName
       insertData.room_type = roomType
       insertData.max_guests = maxGuests ? parseInt(maxGuests) : null
       insertData.hotel_includes = hotelIncludesJson
     } else if (category === 'gear') {
       insertData.event_id = selectedEvent?.id || null
-      insertData.distance = gearType || 'gear'
       insertData.gear_type = gearType
     } else if (category === 'shoes') {
       insertData.event_id = selectedEvent?.id || null
-      insertData.distance = shoeSize || 'shoes'
       insertData.shoe_brand = shoeBrand
       insertData.shoe_model = shoeModel
       insertData.shoe_size = shoeSize
@@ -598,6 +630,36 @@ function CreateListingPage() {
                     <label className="block text-xs font-medium text-gray-600 mb-1">ชื่องาน (ไทย) *</label>
                     <input type="text" value={newEventName} onChange={e => setNewEventName(e.target.value)} placeholder="เช่น เชียงใหม่ มาราธอน 2025" className="w-full p-2.5 border border-gray-200 rounded-lg text-sm" />
                   </div>
+                  {/* Similarity suggestions — show before user fills out rest of form */}
+                  {newEventName.trim().length >= 3 && (() => {
+                    const suggested = events
+                      .map(e => ({ ...e, _score: Math.max(trigramSim(newEventName, e.name || ''), trigramSim(newEventName, e.name_en || '')) }))
+                      .filter(e => e._score > 0.25)
+                      .sort((a, b) => b._score - a._score)
+                      .slice(0, 3)
+                    if (suggested.length === 0) return null
+                    return (
+                      <div className="bg-white rounded-lg border border-amber-200 p-3 space-y-2">
+                        <p className="text-xs font-semibold text-amber-700">🔍 พบงานที่คล้ายกัน — ใช้งานที่มีอยู่แทนได้เลย</p>
+                        {suggested.map(ev => (
+                          <div key={ev.id} className="flex items-center justify-between gap-2 py-1.5 border-b border-amber-50 last:border-0">
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-gray-800 truncate">{ev.name}</div>
+                              <div className="text-[10px] text-gray-400">
+                                {new Date(ev.event_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })} • {ev.province}
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => { handleSelectEvent(ev); setShowAddEvent(false) }}
+                              className="shrink-0 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold whitespace-nowrap">
+                              ใช้รายการนี้
+                            </button>
+                          </div>
+                        ))}
+                        <p className="text-[10px] text-amber-600 pt-1">หากไม่ใช่งานข้างต้น กรอกข้อมูลด้านล่างเพื่อสร้างใหม่</p>
+                      </div>
+                    )
+                  })()}
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">ชื่องาน (อังกฤษ)</label>
                     <input type="text" value={newEventNameEn} onChange={e => setNewEventNameEn(e.target.value)} placeholder="เช่น Chiang Mai Marathon 2025" className="w-full p-2.5 border border-gray-200 rounded-lg text-sm" />
