@@ -92,6 +92,7 @@ SET expires_at = COALESCE(
 WHERE l.expires_at IS NULL;
 
 -- Updated expire function: single condition — just check expires_at
+DROP FUNCTION IF EXISTS expire_old_listings();
 CREATE OR REPLACE FUNCTION expire_old_listings()
 RETURNS integer AS $$
 DECLARE
