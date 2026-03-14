@@ -16,6 +16,43 @@ const repLabel: Record<string, { text: string; dot: string }> = {
   highly_trusted: { text: 'Highly Trusted', dot: 'bg-emerald-500' },
 }
 
+function PriceChart({ data }: { data: { price: number; date: string }[] }) {
+  if (data.length < 3) return null
+
+  const prices = data.map(d => d.price)
+  const min = Math.min(...prices)
+  const max = Math.max(...prices)
+  const range = max - min || 1
+  const W = 300, H = 72, PAD = 10
+  const pts = data.map((d, i) => ({
+    x: PAD + (i / (data.length - 1)) * (W - PAD * 2),
+    y: PAD + (1 - (d.price - min) / range) * (H - PAD * 2),
+    price: d.price,
+    label: new Date(d.date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }),
+  }))
+  const polyPoints = pts.map(p => `${p.x},${p.y}`).join(' ')
+  const last = pts[pts.length - 1]
+  const first = pts[0]
+  const isUp = last.price >= first.price
+  const color = isUp ? '#10b981' : '#ef4444'
+
+  return (
+    <div className="mt-1">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 72 }}>
+        <polyline points={polyPoints} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
+        {pts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="3" fill={color} />)}
+      </svg>
+      <div className="flex justify-between text-[10px] text-gray-400 px-1 mt-0.5">
+        <span>{first.label}</span>
+        <span className={`font-bold ${isUp ? 'text-emerald-600' : 'text-red-500'}`}>
+          ฿{last.price.toLocaleString()} {isUp ? '▲' : '▼'}
+        </span>
+        <span>{last.label}</span>
+      </div>
+    </div>
+  )
+}
+
 function UserRow({ listing }: { listing: any }) {
   const user = listing.users
   const level = repLevel(listing._stats)
@@ -29,10 +66,17 @@ function UserRow({ listing }: { listing: any }) {
         }
       </Link>
       <div className="flex-1 min-w-0">
-        <Link href={`/profile/${listing.user_id}`}
-          className="text-[11px] font-semibold text-gray-800 truncate block hover:text-blue-600">
-          {user?.display_name}
-        </Link>
+        <div className="flex items-center gap-1.5">
+          <Link href={`/profile/${listing.user_id}`}
+            className="text-[11px] font-semibold text-gray-800 truncate hover:text-blue-600">
+            {user?.display_name}
+          </Link>
+          {listing.bib_number && (
+            <span className="shrink-0 px-1.5 py-0.5 bg-amber-50 text-amber-700 text-[9px] font-bold rounded-full border border-amber-200">
+              #{listing.bib_number}
+            </span>
+          )}
+        </div>
         <div className="flex items-center gap-1 mt-0.5">
           {level !== 'new' && <span className={`w-1.5 h-1.5 rounded-full ${rep.dot}`} />}
           <span className="text-[9px] text-gray-400">{rep.text}</span>
@@ -99,6 +143,14 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
   const [pendingSellCount, setPendingSellCount] = useState(0)
 
+  // Bib Alert
+  const [subscribed, setSubscribed] = useState(false)
+  const [subscribing, setSubscribing] = useState(false)
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
+
+  // Price Chart
+  const [priceHistory, setPriceHistory] = useState<{ price: number; date: string }[]>([])
+
   const fetchData = useCallback(async () => {
     const [evRes, listRes, pendingRes] = await Promise.all([
       supabase.from('events').select('*').eq('id', eventId).single(),
@@ -128,6 +180,51 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
     setLoading(false)
   }, [eventId])
 
+  // Init user + check subscription
+  useEffect(() => {
+    async function initUser() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      setCurrentUserId(user.id)
+      const res = await fetch(`/api/event-subscribe?eventId=${eventId}`)
+      if (res.ok) {
+        const json = await res.json()
+        setSubscribed(json.subscribed)
+      }
+    }
+    initUser()
+  }, [eventId])
+
+  // Fetch price history when distance changes
+  useEffect(() => {
+    if (!activeDistance) return
+    async function fetchPriceHistory() {
+      const { data: listingIds } = await supabase
+        .from('listings')
+        .select('id')
+        .eq('event_id', eventId)
+        .eq('distance', activeDistance)
+        .in('category', ['bib_road', 'bib_trail'])
+
+      if (!listingIds || listingIds.length === 0) { setPriceHistory([]); return }
+
+      const ids = listingIds.map((l: any) => l.id)
+      const { data: offersData } = await supabase
+        .from('offers')
+        .select('offer_price, updated_at')
+        .eq('status', 'completed')
+        .in('listing_id', ids)
+        .order('updated_at', { ascending: true })
+        .limit(30)
+
+      setPriceHistory((offersData || []).map((o: any) => ({
+        price: o.offer_price,
+        date: o.updated_at,
+      })))
+    }
+    fetchPriceHistory()
+  }, [eventId, activeDistance])
+
   useEffect(() => {
     fetchData()
     const interval = setInterval(fetchData, 15000)
@@ -142,6 +239,22 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
       : ([...distancesWithData].sort() as string[])
     if (distances.length > 0) setActiveDistance(distances[0])
   }, [event, listings, activeDistance])
+
+  const handleSubscribeToggle = async () => {
+    if (!currentUserId) {
+      window.location.href = `/login?redirect=/event/${eventId}`
+      return
+    }
+    setSubscribing(true)
+    const method = subscribed ? 'DELETE' : 'POST'
+    const res = await fetch('/api/event-subscribe', {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId }),
+    })
+    if (res.ok) setSubscribed(!subscribed)
+    setSubscribing(false)
+  }
 
   if (loading) return (
     <div className="pb-24"><Header title="Order Book" showBack />
@@ -190,16 +303,38 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
     <div className="pb-24">
       <Header title={event.name} showBack />
       <div className="p-4 space-y-4">
+
+        {/* Event Info Card */}
         <div className="bg-white rounded-2xl p-4 shadow-sm">
-          <h2 className="font-bold text-gray-800">{event.name}</h2>
-          {event.name_en && <p className="text-xs text-gray-400">{event.name_en}</p>}
-          <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-1">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-            <span>{thaiDate}</span><span>•</span><span>{event.province}</span>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <h2 className="font-bold text-gray-800">{event.name}</h2>
+              {event.name_en && <p className="text-xs text-gray-400">{event.name_en}</p>}
+              <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-1">
+                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span>{thaiDate}</span><span>•</span><span>{event.province}</span>
+              </div>
+              {event.venue && <div className="text-xs text-gray-300 mt-0.5">{event.venue}</div>}
+            </div>
+            {/* Bib Alert Subscribe Button */}
+            <button
+              onClick={handleSubscribeToggle}
+              disabled={subscribing}
+              className={`shrink-0 flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl text-xs font-semibold transition border
+                ${subscribed
+                  ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
+                  : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
+                } disabled:opacity-50`}
+            >
+              <span className="text-base">{subscribed ? '🔔' : '🔕'}</span>
+              <span className="text-[9px] leading-tight text-center">
+                {subscribing ? '...' : subscribed ? 'แจ้งเตือน\nอยู่แล้ว' : 'แจ้งเตือน\nบิบใหม่'}
+              </span>
+            </button>
           </div>
-          {event.venue && <div className="text-xs text-gray-300 mt-0.5">{event.venue}</div>}
+
           {lastRefresh && (
             <div className="text-[10px] text-gray-300 mt-2 flex items-center gap-1">
               <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
@@ -269,6 +404,19 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
           </div>
         ) : (
           <div className="text-center py-8 text-gray-400 text-sm">เลือกระยะทางเพื่อดู Order Book</div>
+        )}
+
+        {/* Price History Chart */}
+        {priceHistory.length >= 3 && (
+          <div className="bg-white rounded-2xl p-4 shadow-sm">
+            <div className="text-xs font-semibold text-gray-600 mb-1">
+              📈 ประวัติราคา {activeDistance}
+            </div>
+            <PriceChart data={priceHistory} />
+            <div className="text-[10px] text-gray-300 mt-2">
+              อิงจาก {priceHistory.length} ดีลที่สำเร็จ
+            </div>
+          </div>
         )}
 
         {/* Hotel listings section */}
