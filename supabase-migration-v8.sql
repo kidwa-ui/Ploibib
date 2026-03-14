@@ -29,7 +29,7 @@ RETURNS TABLE (
   name_en text,
   event_date date,
   province text,
-  available_distances jsonb,
+  available_distances text[],
   series_name text,
   similarity float
 )
