@@ -72,10 +72,10 @@ export default function PublicProfilePage() {
     ? Math.min(100, Math.max(0, 50 + (stats.completed_deals * 5) - (stats.cancelled_deals * 15) - (stats.no_response_count * 10)))
     : 50
   const repLevel = repScore >= 81 ? 'highly_trusted' : repScore >= 56 ? 'trusted' : 'new'
-  const repLabels: Record<string, { text: string; cls: string }> = {
-    new: { text: 'ใหม่', cls: 'text-gray-400 bg-gray-50' },
-    trusted: { text: 'Trusted', cls: 'text-blue-600 bg-blue-50' },
-    highly_trusted: { text: 'Highly Trusted', cls: 'text-emerald-600 bg-emerald-50' },
+  const repLabels: Record<string, { text: string; emoji: string; cls: string }> = {
+    new: { text: 'ใหม่', emoji: '🩶', cls: 'text-gray-500 bg-gray-50 border-gray-200' },
+    trusted: { text: 'Trusted', emoji: '💙', cls: 'text-blue-700 bg-blue-50 border-blue-200' },
+    highly_trusted: { text: 'Highly Trusted', emoji: '💚', cls: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
   }
   const rep = repLabels[repLevel]
   const avgRating = stats && stats.rating_count > 0 ? (stats.total_rating_sum / stats.rating_count).toFixed(1) : null
@@ -106,37 +106,43 @@ export default function PublicProfilePage() {
             ))}
             <span className="text-xs text-gray-400 ml-1">{avgRating ? `${avgRating} (${stats?.rating_count} รีวิว)` : 'ยังไม่มีรีวิว'}</span>
           </div>
-          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${rep.cls}`}>
-            {repLevel !== 'new' && <span className={`w-1.5 h-1.5 rounded-full ${repLevel === 'highly_trusted' ? 'bg-emerald-500' : 'bg-blue-500'}`} />}
-            {rep.text}
-          </span>
+          <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold border ${rep.cls}`}>
+            <span>{rep.emoji}</span>
+            <span>{rep.text}</span>
+          </div>
         </div>
 
         {/* Stats */}
         <div className="bg-white rounded-2xl p-4 shadow-sm">
-          <h3 className="font-bold text-sm mb-3">สถิติ</h3>
-          <div className="grid grid-cols-3 gap-4 text-center">
-            <div>
-              <div className="text-2xl font-extrabold text-blue-600">{stats?.completed_deals || 0}</div>
-              <div className="text-[10px] text-gray-400">ดีลสำเร็จ</div>
+          <h3 className="font-bold text-sm mb-3 text-gray-700">สถิติ</h3>
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="py-1">
+              <div className="text-2xl font-extrabold text-emerald-600">{stats?.completed_deals || 0}</div>
+              <div className="text-[10px] text-gray-500 font-medium mt-0.5">ดีลสำเร็จ</div>
             </div>
-            <div>
-              <div className="text-2xl font-extrabold text-emerald-500">{repScore}</div>
-              <div className="text-[10px] text-gray-400">คะแนน</div>
+            <div className="py-1">
+              <div className={`text-2xl font-extrabold ${(stats?.cancelled_deals || 0) > 0 ? 'text-red-400' : 'text-gray-200'}`}>
+                {stats?.cancelled_deals || 0}
+              </div>
+              <div className="text-[10px] text-gray-500 font-medium mt-0.5">การยกเลิก</div>
             </div>
-            <div>
-              <div className="text-2xl font-extrabold text-amber-500">{stats?.on_time_count || 0}</div>
-              <div className="text-[10px] text-gray-400">ตรงเวลา</div>
+            <div className="py-1">
+              <div className={`text-2xl font-extrabold ${repScore >= 81 ? 'text-emerald-600' : repScore >= 56 ? 'text-blue-600' : 'text-gray-400'}`}>
+                {repScore}
+              </div>
+              <div className="text-[10px] text-gray-500 font-medium mt-0.5">Trust Score</div>
             </div>
           </div>
           <div className="mt-3">
-            <div className="flex justify-between text-[10px] text-gray-400 mb-1">
-              <span>ความน่าเชื่อถือ</span>
-              <span>{repScore}/100</span>
+            <div className="flex justify-between text-[10px] mb-1">
+              <span className="text-gray-400">ความน่าเชื่อถือ</span>
+              <span className={`font-semibold ${repScore >= 81 ? 'text-emerald-600' : repScore >= 56 ? 'text-blue-600' : 'text-gray-400'}`}>
+                {repScore}/100
+              </span>
             </div>
-            <div className="w-full bg-gray-100 rounded-full h-1.5">
+            <div className="w-full bg-gray-100 rounded-full h-2">
               <div
-                className={`h-1.5 rounded-full transition-all ${repScore >= 81 ? 'bg-emerald-500' : repScore >= 56 ? 'bg-blue-500' : 'bg-gray-300'}`}
+                className={`h-2 rounded-full transition-all ${repScore >= 81 ? 'bg-emerald-500' : repScore >= 56 ? 'bg-blue-500' : 'bg-gray-300'}`}
                 style={{ width: `${repScore}%` }}
               />
             </div>
@@ -207,7 +213,7 @@ export default function PublicProfilePage() {
         {/* Active Listings */}
         {listings.length > 0 && (
           <div>
-            <h3 className="font-bold text-sm text-gray-800 mb-3">ประกาศที่เปิดอยู่ ({listings.length})</h3>
+            <h3 className="font-bold text-sm text-gray-800 mb-3">Active Listings ({listings.length})</h3>
             <div className="space-y-3">
               {listings.map((l: any) => {
                 const ev = l.events

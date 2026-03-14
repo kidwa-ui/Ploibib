@@ -102,32 +102,48 @@ function UserRow({ listing }: { listing: any }) {
 }
 
 function OrderRow({
-  rowKey, price, items, side, isHidden, expandedKey, setExpandedKey,
+  rowKey, price, items, side, isHidden, expandedKey, setExpandedKey, maxCount,
 }: {
   rowKey: string; price?: number; items: any[]; side: 'buy' | 'sell'
   isHidden?: boolean; expandedKey: string | null; setExpandedKey: (k: string | null) => void
+  maxCount: number
 }) {
   const open = expandedKey === rowKey
   const isBuy = side === 'buy'
+  const barWidth = maxCount > 0 ? Math.max(8, Math.round((items.length / maxCount) * 100)) : 8
+
   return (
-    <div className="rounded-xl overflow-hidden border border-gray-100 bg-white">
-      <button onClick={() => setExpandedKey(open ? null : rowKey)}
-        className={`w-full px-3 py-2 flex items-center justify-between text-left transition
-          ${isBuy ? 'bg-blue-50 hover:bg-blue-100' : 'bg-emerald-50 hover:bg-emerald-100'}`}>
-        <span className={`font-bold text-sm ${isBuy ? 'text-blue-700' : 'text-emerald-700'}`}>
+    <div className="overflow-hidden border-b border-gray-50 last:border-0">
+      <button
+        onClick={() => setExpandedKey(open ? null : rowKey)}
+        className={`w-full px-3 py-2.5 flex items-center gap-2.5 text-left transition
+          ${open ? (isBuy ? 'bg-blue-50' : 'bg-emerald-50') : 'bg-white hover:bg-gray-50'}`}
+      >
+        {/* Quantity depth bar */}
+        <div className="w-10 h-1 bg-gray-100 rounded-full overflow-hidden shrink-0">
+          <div
+            className={`h-full rounded-full ${isBuy ? 'bg-blue-400' : 'bg-emerald-500'}`}
+            style={{ width: `${barWidth}%` }}
+          />
+        </div>
+        <span className={`font-bold text-sm flex-1 ${isBuy ? 'text-blue-700' : 'text-emerald-700'}`}>
           {isHidden ? '🔒 ราคาซ่อน' : `฿${price?.toLocaleString()}`}
         </span>
-        <div className="flex items-center gap-1.5">
-          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white ${isBuy ? 'bg-blue-500' : 'bg-emerald-500'}`}>
-            {items.length}
-          </span>
-          <svg className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''} ${isBuy ? 'text-blue-400' : 'text-emerald-400'}`}
-            fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
+        <span className={`text-xs font-medium tabular-nums ${isBuy ? 'text-blue-400' : 'text-emerald-500'}`}>
+          ×{items.length}
+        </span>
+        <svg
+          className={`w-3 h-3 transition-transform shrink-0 ${open ? 'rotate-180' : ''} text-gray-300`}
+          fill="none" stroke="currentColor" viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
       </button>
-      {open && <div>{items.map(item => <UserRow key={item.id} listing={item} />)}</div>}
+      {open && (
+        <div className="bg-gray-50">
+          {items.map(item => <UserRow key={item.id} listing={item} />)}
+        </div>
+      )}
     </div>
   )
 }
@@ -139,6 +155,7 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
   const [listings, setListings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [activeDistance, setActiveDistance] = useState('')
+  const [activeTab, setActiveTab] = useState<'sell' | 'buy'>('sell')
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
   const [pendingSellCount, setPendingSellCount] = useState(0)
@@ -270,9 +287,11 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
     </div>
   )
 
-  // Separate hotel listings (no distance) from bib listings
+  // Separate listings by category
   const hotelListings = listings.filter((l: any) => l.category === 'hotel')
-  const bibListings = listings.filter((l: any) => l.category !== 'hotel')
+  const gearListings = listings.filter((l: any) => l.category === 'gear')
+  const shoesListings = listings.filter((l: any) => l.category === 'shoes')
+  const bibListings = listings.filter((l: any) => l.category === 'bib_road' || l.category === 'bib_trail')
 
   const distancesWithListings = new Set(bibListings.map((l: any) => l.distance).filter(Boolean))
   const allDistances: string[] = event.available_distances?.length > 0
@@ -298,51 +317,71 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
   const buyRows = Object.entries(buyGroups).sort(([a], [b]) => Number(b) - Number(a)).map(([price, items]) => ({ price: Number(price), items }))
 
   const thaiDate = new Date(event.event_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })
+  const allEventDistances: string[] = event.available_distances || []
+
+  // Active side data
+  const activeRows = activeTab === 'sell' ? sellRows : buyRows
+  const activeHidden = activeTab === 'sell' ? sellHidden : buyHidden
+  const activeCount = activeTab === 'sell' ? sells.length : buys.length
+  const maxCount = Math.max(1, ...activeRows.map(r => r.items.length), activeHidden.length > 0 ? activeHidden.length : 0)
 
   return (
     <div className="pb-24">
       <Header title={event.name} showBack />
-      <div className="p-4 space-y-4">
+      <div className="p-4 space-y-3">
 
-        {/* Event Info Card */}
-        <div className="bg-white rounded-2xl p-4 shadow-sm">
-          <div className="flex items-start justify-between gap-3">
+        {/* Compact Race Header */}
+        <div className="bg-white rounded-2xl p-3.5 shadow-sm">
+          <div className="flex items-start gap-2">
             <div className="flex-1 min-w-0">
-              <h2 className="font-bold text-gray-800">{event.name}</h2>
-              {event.name_en && <p className="text-xs text-gray-400">{event.name_en}</p>}
-              <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-1">
-                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <span>{thaiDate}</span><span>•</span><span>{event.province}</span>
+              <h2 className="font-bold text-gray-900 text-base leading-tight">{event.name}</h2>
+              {event.name_en && <p className="text-[11px] text-gray-400 mt-0.5">{event.name_en}</p>}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5">
+                <span className="flex items-center gap-1 text-[11px] text-gray-500">
+                  <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  {thaiDate}
+                </span>
+                <span className="text-gray-200">·</span>
+                <span className="flex items-center gap-1 text-[11px] text-gray-500">
+                  <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  {event.province}
+                </span>
+                {allEventDistances.length > 0 && (
+                  <>
+                    <span className="text-gray-200">·</span>
+                    <span className="text-[11px] text-gray-400">{allEventDistances.join(' · ')}</span>
+                  </>
+                )}
               </div>
-              {event.venue && <div className="text-xs text-gray-300 mt-0.5">{event.venue}</div>}
             </div>
-            {/* Bib Alert Subscribe Button */}
+            {/* Bib Alert — compact inline button */}
             <button
               onClick={handleSubscribeToggle}
               disabled={subscribing}
-              className={`shrink-0 flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl text-xs font-semibold transition border
+              className={`shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition border
                 ${subscribed
                   ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
                   : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
                 } disabled:opacity-50`}
             >
-              <span className="text-base">{subscribed ? '🔔' : '🔕'}</span>
-              <span className="text-[9px] leading-tight text-center">
-                {subscribing ? '...' : subscribed ? 'แจ้งเตือน\nอยู่แล้ว' : 'แจ้งเตือน\nบิบใหม่'}
-              </span>
+              <span className="text-sm">{subscribed ? '🔔' : '🔕'}</span>
+              <span>{subscribing ? '...' : 'แจ้งเตือน'}</span>
             </button>
           </div>
-
           {lastRefresh && (
             <div className="text-[10px] text-gray-300 mt-2 flex items-center gap-1">
               <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
-              live · อัปเดต {lastRefresh.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              live · {lastRefresh.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </div>
           )}
         </div>
 
+        {/* Distance Tabs */}
         {allDistances.length > 1 && (
           <div className="flex gap-2 overflow-x-auto pb-1">
             {allDistances.map((d: string) => (
@@ -356,75 +395,100 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
         )}
 
         {activeDistance ? (
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-2">
-              <div className="bg-blue-600 text-white rounded-xl p-2.5 text-center">
-                <div className="font-bold text-sm">ตั้งรับ</div>
-                <div className="text-[10px] text-blue-200">BID · {buys.length} รายการ</div>
-              </div>
-              <div className="bg-emerald-600 text-white rounded-xl p-2.5 text-center">
-                <div className="font-bold text-sm">ปล่อยบิบ</div>
-                <div className="text-[10px] text-emerald-200">OFFER · {sells.length} รายการ</div>
-              </div>
-            </div>
+          <div className="space-y-3">
 
-            {sells.length === 0 && pendingSellCount > 0 && (
-              <div className="bg-amber-50 border border-amber-100 rounded-xl p-3.5">
-                <div className="flex items-start gap-2.5">
-                  <span className="text-xl shrink-0">💬</span>
-                  <div>
-                    <div className="text-sm font-semibold text-amber-800 mb-1">มีบิบอยู่นะ แต่กำลังมีคนยื่นข้อเสนออยู่!</div>
-                    <div className="text-xs text-amber-700 leading-relaxed">
-                      ขณะนี้มีผู้สนใจกำลังเจรจากับผู้ขายอยู่ {pendingSellCount} รายการ
+            {/* Order Book — main focus */}
+            <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+
+              {/* Header with segmented control */}
+              <div className="flex items-center justify-between px-3.5 pt-3 pb-2 border-b border-gray-50">
+                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Order Book</span>
+                <div className="flex bg-gray-100 rounded-lg p-0.5">
+                  <button
+                    onClick={() => { setActiveTab('sell'); setExpandedKey(null) }}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
+                      activeTab === 'sell'
+                        ? 'bg-emerald-500 text-white shadow-sm'
+                        : 'text-gray-500 hover:text-gray-700'
+                    }`}
+                  >
+                    ปล่อยบิบ{sells.length > 0 ? ` ${sells.length}` : ''}
+                  </button>
+                  <button
+                    onClick={() => { setActiveTab('buy'); setExpandedKey(null) }}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
+                      activeTab === 'buy'
+                        ? 'bg-blue-500 text-white shadow-sm'
+                        : 'text-gray-500 hover:text-gray-700'
+                    }`}
+                  >
+                    ตั้งรับ{buys.length > 0 ? ` ${buys.length}` : ''}
+                  </button>
+                </div>
+              </div>
+
+              {/* Pending negotiation notice */}
+              {activeTab === 'sell' && sells.length === 0 && pendingSellCount > 0 && (
+                <div className="mx-3 mt-3 bg-amber-50 border border-amber-100 rounded-xl p-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-base shrink-0">💬</span>
+                    <div>
+                      <div className="text-xs font-semibold text-amber-800">มีบิบอยู่ กำลังเจรจา</div>
+                      <div className="text-[11px] text-amber-700">{pendingSellCount} รายการกำลัง pending</div>
                     </div>
                   </div>
                 </div>
+              )}
+
+              {/* Order rows */}
+              {activeCount === 0 && !(activeTab === 'sell' && pendingSellCount > 0) ? (
+                <div className="text-center py-10">
+                  <div className="text-3xl mb-2">📭</div>
+                  <div className="text-gray-400 text-sm">
+                    {activeTab === 'sell' ? 'ยังไม่มีบิบขาย' : 'ยังไม่มีคนตั้งรับ'}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  {activeHidden.length > 0 && (
+                    <OrderRow
+                      isHidden side={activeTab} items={activeHidden}
+                      rowKey={`${activeTab}-hidden`} expandedKey={expandedKey} setExpandedKey={setExpandedKey}
+                      maxCount={maxCount}
+                    />
+                  )}
+                  {activeRows.map(({ price, items }) => (
+                    <OrderRow
+                      key={`${activeTab}-${price}`} price={price} side={activeTab} items={items}
+                      rowKey={`${activeTab}-${price}`} expandedKey={expandedKey} setExpandedKey={setExpandedKey}
+                      maxCount={maxCount}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="h-2" />
+            </div>
+
+            {/* Price History Chart */}
+            {priceHistory.length >= 3 && (
+              <div className="bg-white rounded-2xl p-4 shadow-sm">
+                <div className="text-xs font-semibold text-gray-500 mb-1">📈 ประวัติราคา {activeDistance}</div>
+                <PriceChart data={priceHistory} />
+                <div className="text-[10px] text-gray-300 mt-2">อิงจาก {priceHistory.length} ดีลที่สำเร็จ</div>
               </div>
             )}
 
-            {buys.length === 0 && sells.length === 0 && pendingSellCount === 0 ? (
-              <div className="text-center py-12">
-                <div className="text-4xl mb-3">📭</div>
-                <div className="text-gray-500 text-sm">ยังไม่มีประกาศสำหรับระยะ {activeDistance}</div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2 items-start">
-                <div className="space-y-1.5">
-                  {buyHidden.length > 0 && <OrderRow isHidden side="buy" items={buyHidden} rowKey="buy-hidden" expandedKey={expandedKey} setExpandedKey={setExpandedKey} />}
-                  {buyRows.map(({ price, items }) => <OrderRow key={`buy-${price}`} price={price} side="buy" items={items} rowKey={`buy-${price}`} expandedKey={expandedKey} setExpandedKey={setExpandedKey} />)}
-                  {buys.length === 0 && <div className="text-center py-8 text-xs text-gray-300">ยังไม่มีคนซื้อ</div>}
-                </div>
-                <div className="space-y-1.5">
-                  {sellHidden.length > 0 && <OrderRow isHidden side="sell" items={sellHidden} rowKey="sell-hidden" expandedKey={expandedKey} setExpandedKey={setExpandedKey} />}
-                  {sellRows.map(({ price, items }) => <OrderRow key={`sell-${price}`} price={price} side="sell" items={items} rowKey={`sell-${price}`} expandedKey={expandedKey} setExpandedKey={setExpandedKey} />)}
-                  {sells.length === 0 && <div className="text-center py-8 text-xs text-gray-300">ยังไม่มีคนขาย</div>}
-                </div>
-              </div>
-            )}
           </div>
         ) : (
           <div className="text-center py-8 text-gray-400 text-sm">เลือกระยะทางเพื่อดู Order Book</div>
         )}
 
-        {/* Price History Chart */}
-        {priceHistory.length >= 3 && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
-            <div className="text-xs font-semibold text-gray-600 mb-1">
-              📈 ประวัติราคา {activeDistance}
-            </div>
-            <PriceChart data={priceHistory} />
-            <div className="text-[10px] text-gray-300 mt-2">
-              อิงจาก {priceHistory.length} ดีลที่สำเร็จ
-            </div>
-          </div>
-        )}
-
-        {/* Hotel listings section */}
+        {/* Hotel listings — muted section below order book */}
         {hotelListings.length > 0 && (
           <div className="space-y-2">
-            <div className="bg-purple-600 text-white rounded-xl p-2.5 text-center">
-              <div className="font-bold text-sm">🏨 โรงแรม</div>
-              <div className="text-[10px] text-purple-200">{hotelListings.length} รายการ</div>
+            <div className="flex items-center gap-2 px-1 pt-1">
+              <span className="text-sm font-semibold text-gray-400">🏨 โรงแรม</span>
+              <span className="text-xs text-gray-300">{hotelListings.length} รายการ</span>
             </div>
             <div className="space-y-2">
               {hotelListings.map((l: any) => {
@@ -434,7 +498,7 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
                 return (
                   <div key={l.id} className="bg-white rounded-xl border border-gray-100 p-3">
                     <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center text-lg shrink-0">🏨</div>
+                      <div className="w-9 h-9 rounded-xl bg-purple-50 flex items-center justify-center text-base shrink-0">🏨</div>
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-bold text-gray-800 truncate">{l.hotel_name || 'โรงแรม'}</div>
                         {l.room_type && <div className="text-xs text-gray-400">ห้อง: {l.room_type}</div>}
@@ -460,7 +524,123 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
                       </div>
                       {l.type === 'sell' ? (
                         <Link href={`/offer/${l.id}`}
-                          className="shrink-0 px-3 py-2 bg-purple-600 text-white text-[10px] font-bold rounded-lg hover:bg-purple-700 transition self-center">
+                          className="shrink-0 px-3 py-2 bg-purple-500 text-white text-[10px] font-bold rounded-lg hover:bg-purple-600 transition self-center">
+                          สนใจ →
+                        </Link>
+                      ) : (
+                        <Link href={`/sell-offer/${l.id}`}
+                          className="shrink-0 px-3 py-2 bg-emerald-600 text-white text-[10px] font-bold rounded-lg hover:bg-emerald-700 transition self-center">
+                          เสนอ →
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Gear listings */}
+        {gearListings.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 px-1 pt-1">
+              <span className="text-sm font-semibold text-gray-400">🎽 อุปกรณ์วิ่ง</span>
+              <span className="text-xs text-gray-300">{gearListings.length} รายการ</span>
+            </div>
+            <div className="space-y-2">
+              {gearListings.map((l: any) => {
+                const user = l.users
+                const level = repLevel(l._stats)
+                const rep = repLabel[level]
+                return (
+                  <div key={l.id} className="bg-white rounded-xl border border-gray-100 p-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-orange-50 flex items-center justify-center text-base shrink-0">🎽</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-bold text-gray-800 truncate">{l.gear_type || 'อุปกรณ์วิ่ง'}</div>
+                        {l.note && <div className="text-xs text-gray-400 truncate">{l.note}</div>}
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="font-extrabold text-sm text-orange-600">
+                            {l.price_mode === 'hidden' ? '🔒 ราคาซ่อน' : `฿${l.asking_price?.toLocaleString()}`}
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${l.type === 'sell' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
+                            {l.type === 'sell' ? 'ขาย' : 'หา'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1.5">
+                          <Link href={`/profile/${l.user_id}`} className="shrink-0">
+                            {user?.avatar_url
+                              ? <img src={user.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
+                              : <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px]">🏃</div>
+                            }
+                          </Link>
+                          <span className="text-[11px] text-gray-400 truncate">{user?.display_name}</span>
+                          {level !== 'new' && <span className={`w-1.5 h-1.5 rounded-full ${rep.dot}`} />}
+                        </div>
+                      </div>
+                      {l.type === 'sell' ? (
+                        <Link href={`/offer/${l.id}`}
+                          className="shrink-0 px-3 py-2 bg-orange-500 text-white text-[10px] font-bold rounded-lg hover:bg-orange-600 transition self-center">
+                          สนใจ →
+                        </Link>
+                      ) : (
+                        <Link href={`/sell-offer/${l.id}`}
+                          className="shrink-0 px-3 py-2 bg-emerald-600 text-white text-[10px] font-bold rounded-lg hover:bg-emerald-700 transition self-center">
+                          เสนอ →
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Shoes listings */}
+        {shoesListings.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 px-1 pt-1">
+              <span className="text-sm font-semibold text-gray-400">👟 รองเท้าวิ่ง</span>
+              <span className="text-xs text-gray-300">{shoesListings.length} รายการ</span>
+            </div>
+            <div className="space-y-2">
+              {shoesListings.map((l: any) => {
+                const user = l.users
+                const level = repLevel(l._stats)
+                const rep = repLabel[level]
+                return (
+                  <div key={l.id} className="bg-white rounded-xl border border-gray-100 p-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center text-base shrink-0">👟</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-bold text-gray-800 truncate">
+                          {[l.shoe_brand, l.shoe_model].filter(Boolean).join(' ') || 'รองเท้าวิ่ง'}
+                        </div>
+                        {l.shoe_size && <div className="text-xs text-gray-400">Size {l.shoe_size}</div>}
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="font-extrabold text-sm text-rose-600">
+                            {l.price_mode === 'hidden' ? '🔒 ราคาซ่อน' : `฿${l.asking_price?.toLocaleString()}`}
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${l.type === 'sell' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
+                            {l.type === 'sell' ? 'ขาย' : 'หา'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1.5">
+                          <Link href={`/profile/${l.user_id}`} className="shrink-0">
+                            {user?.avatar_url
+                              ? <img src={user.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
+                              : <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px]">🏃</div>
+                            }
+                          </Link>
+                          <span className="text-[11px] text-gray-400 truncate">{user?.display_name}</span>
+                          {level !== 'new' && <span className={`w-1.5 h-1.5 rounded-full ${rep.dot}`} />}
+                        </div>
+                      </div>
+                      {l.type === 'sell' ? (
+                        <Link href={`/offer/${l.id}`}
+                          className="shrink-0 px-3 py-2 bg-rose-500 text-white text-[10px] font-bold rounded-lg hover:bg-rose-600 transition self-center">
                           สนใจ →
                         </Link>
                       ) : (

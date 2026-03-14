@@ -181,10 +181,10 @@ export default function ProfilePage() {
 
   const repScore = stats ? Math.min(100, Math.max(0, 50 + (stats.completed_deals * 5) - (stats.cancelled_deals * 15) - (stats.no_response_count * 10))) : 50
   const repLevel = repScore >= 81 ? 'highly_trusted' : repScore >= 56 ? 'trusted' : 'new'
-  const repMap: Record<string, { text: string; cls: string }> = {
-    new: { text: 'ใหม่', cls: 'text-gray-400 bg-gray-50' },
-    trusted: { text: 'Trusted', cls: 'text-blue-600 bg-blue-50' },
-    highly_trusted: { text: 'Highly Trusted', cls: 'text-emerald-600 bg-emerald-50' },
+  const repMap: Record<string, { text: string; emoji: string; cls: string }> = {
+    new: { text: 'ใหม่', emoji: '🩶', cls: 'text-gray-500 bg-gray-50 border-gray-200' },
+    trusted: { text: 'Trusted', emoji: '💙', cls: 'text-blue-700 bg-blue-50 border-blue-200' },
+    highly_trusted: { text: 'Highly Trusted', emoji: '💚', cls: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
   }
   const rep = repMap[repLevel]
   const avgRating = stats && stats.rating_count > 0 ? (stats.total_rating_sum / stats.rating_count).toFixed(1) : null
@@ -246,52 +246,61 @@ export default function ProfilePage() {
             <span className="text-xs text-gray-400 ml-1">{avgRating ? `${avgRating} (${stats?.rating_count} รีวิว)` : 'ยังไม่มีรีวิว'}</span>
           </div>
 
-          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${rep.cls}`}>
-            {repLevel !== 'new' && <span className={`w-1.5 h-1.5 rounded-full ${repLevel === 'highly_trusted' ? 'bg-emerald-500' : 'bg-blue-500'}`} />}
-            {rep.text}
-          </span>
+          <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold border ${rep.cls}`}>
+            <span>{rep.emoji}</span>
+            <span>{rep.text}</span>
+          </div>
         </div>
 
         {/* Stats */}
         <div className="bg-white rounded-2xl p-4 shadow-sm">
-          <h3 className="font-bold text-sm mb-3 text-gray-700">สถิติ</h3>
-          <div className="grid grid-cols-4 gap-3 text-center">
-            <button onClick={() => openStatsModal('completed')} className="hover:bg-blue-50 rounded-xl py-1 transition">
-              <div className="text-2xl font-extrabold text-blue-600">{stats?.completed_deals || 0}</div>
-              <div className="text-[10px] text-gray-400 mt-0.5">ดีลสำเร็จ</div>
-              <div className="text-[9px] text-blue-400 mt-0.5">ดูประวัติ →</div>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-bold text-sm text-gray-700">สถิติ</h3>
+            <span className="text-[10px] text-gray-400">กดดูประวัติ</span>
+          </div>
+          <div className="grid grid-cols-4 gap-2 text-center">
+            <button onClick={() => openStatsModal('completed')} className="hover:bg-emerald-50 rounded-xl py-2 transition group">
+              <div className="text-2xl font-extrabold text-emerald-600">{stats?.completed_deals || 0}</div>
+              <div className="text-[10px] text-gray-500 mt-0.5 font-medium">ดีลสำเร็จ</div>
+              <div className="text-[9px] text-emerald-400 mt-0.5 opacity-0 group-hover:opacity-100 transition">ดูประวัติ →</div>
             </button>
-            <button onClick={() => openStatsModal('partners')} className="hover:bg-purple-50 rounded-xl py-1 transition">
-              <div className="text-2xl font-extrabold text-purple-500">{stats?.deals_with_unique_users || 0}</div>
-              <div className="text-[10px] text-gray-400 mt-0.5">คู่ค้า</div>
-              <div className="text-[9px] text-purple-400 mt-0.5">ดูประวัติ →</div>
+            <button onClick={() => openStatsModal('partners')} className="hover:bg-blue-50 rounded-xl py-2 transition group">
+              <div className="text-2xl font-extrabold text-blue-500">{stats?.deals_with_unique_users || 0}</div>
+              <div className="text-[10px] text-gray-500 mt-0.5 font-medium">คู่ค้าทั้งหมด</div>
+              <div className="text-[9px] text-blue-400 mt-0.5 opacity-0 group-hover:opacity-100 transition">ดูประวัติ →</div>
             </button>
-            <button onClick={() => openStatsModal('cancelled')} className="hover:bg-gray-100 rounded-xl py-1 transition">
-              <div className="text-2xl font-extrabold text-gray-300">{stats?.cancelled_deals || 0}</div>
-              <div className="text-[10px] text-gray-400 mt-0.5">ยกเลิก</div>
-              <div className="text-[9px] text-gray-400 mt-0.5">ดูประวัติ →</div>
+            <button onClick={() => openStatsModal('cancelled')} className="hover:bg-red-50 rounded-xl py-2 transition group">
+              <div className={`text-2xl font-extrabold ${(stats?.cancelled_deals || 0) > 0 ? 'text-red-400' : 'text-gray-200'}`}>
+                {stats?.cancelled_deals || 0}
+              </div>
+              <div className="text-[10px] text-gray-500 mt-0.5 font-medium">การยกเลิก</div>
+              <div className="text-[9px] text-red-300 mt-0.5 opacity-0 group-hover:opacity-100 transition">ดูประวัติ →</div>
             </button>
-            <div>
-              <div className="text-2xl font-extrabold text-emerald-500">{repScore}</div>
-              <div className="text-[10px] text-gray-400 mt-0.5">คะแนน</div>
+            <div className="py-2">
+              <div className={`text-2xl font-extrabold ${repScore >= 81 ? 'text-emerald-600' : repScore >= 56 ? 'text-blue-600' : 'text-gray-400'}`}>
+                {repScore}
+              </div>
+              <div className="text-[10px] text-gray-500 mt-0.5 font-medium">Trust Score</div>
             </div>
           </div>
-          {/* Progress bar */}
+          {/* Trust progress bar */}
           <div className="mt-3">
-            <div className="flex justify-between text-[10px] text-gray-400 mb-1">
-              <span>ความน่าเชื่อถือ</span>
-              <span>{repScore}/100</span>
+            <div className="flex justify-between text-[10px] mb-1">
+              <span className="text-gray-400">ความน่าเชื่อถือ</span>
+              <span className={`font-semibold ${repScore >= 81 ? 'text-emerald-600' : repScore >= 56 ? 'text-blue-600' : 'text-gray-400'}`}>
+                {repScore}/100
+              </span>
             </div>
-            <div className="w-full bg-gray-100 rounded-full h-1.5">
+            <div className="w-full bg-gray-100 rounded-full h-2">
               <div
-                className={`h-1.5 rounded-full transition-all ${repScore >= 81 ? 'bg-emerald-500' : repScore >= 56 ? 'bg-blue-500' : 'bg-gray-300'}`}
+                className={`h-2 rounded-full transition-all ${repScore >= 81 ? 'bg-emerald-500' : repScore >= 56 ? 'bg-blue-500' : 'bg-gray-300'}`}
                 style={{ width: `${repScore}%` }}
               />
             </div>
           </div>
           {(stats?.no_response_count || 0) > 0 && (
-            <div className="mt-2 text-[10px] text-red-400 text-center">
-              ⚠️ ไม่ตอบกลับ {stats.no_response_count} ครั้ง
+            <div className="mt-2 text-[10px] text-red-400 text-center bg-red-50 rounded-lg py-1">
+              ⚠️ ไม่ตอบกลับ {stats.no_response_count} ครั้ง — ส่งผลต่อคะแนน
             </div>
           )}
         </div>
@@ -299,7 +308,7 @@ export default function ProfilePage() {
         {/* Active listings */}
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
           <div className="flex justify-between items-center p-4 border-b border-gray-50">
-            <h3 className="font-bold text-sm text-gray-700">ประกาศที่กำลังลงอยู่</h3>
+            <h3 className="font-bold text-sm text-gray-700">Active Listings</h3>
             <Link href="/matches" className="text-xs text-blue-600 font-medium">ดูทั้งหมด →</Link>
           </div>
           {myListings.length === 0 ? (
@@ -360,41 +369,68 @@ export default function ProfilePage() {
 
         {/* Quick links */}
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-          <Link href="/matches" className="w-full p-4 text-left flex justify-between items-center hover:bg-gray-50 transition text-sm border-b border-gray-50">
-            <span className="flex items-center gap-2"><span>🤝</span><span>ข้อเสนอและการแมช</span></span>
+          <Link href="/matches" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition border-b border-gray-50">
+            <div className="flex items-center gap-3">
+              <span className="text-xl">🤝</span>
+              <div>
+                <div className="text-sm font-semibold text-gray-800">ข้อเสนอและการแมช</div>
+                <div className="text-[11px] text-gray-400">ดูข้อเสนอที่รอดำเนินการ</div>
+              </div>
+            </div>
             <span className="text-gray-300">→</span>
           </Link>
-          <Link href="/search" className="w-full p-4 text-left flex justify-between items-center hover:bg-gray-50 transition text-sm border-b border-gray-50">
-            <span className="flex items-center gap-2"><span>🔍</span><span>หาบิบ</span></span>
+          <Link href="/search" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition border-b border-gray-50">
+            <div className="flex items-center gap-3">
+              <span className="text-xl">🔎</span>
+              <div>
+                <div className="text-sm font-semibold text-gray-800">หาบิบ</div>
+                <div className="text-[11px] text-gray-400">ค้นหาบิบในงานวิ่งที่ต้องการ</div>
+              </div>
+            </div>
             <span className="text-gray-300">→</span>
           </Link>
-          <Link href="/create" className="w-full p-4 text-left flex justify-between items-center hover:bg-gray-50 transition text-sm">
-            <span className="flex items-center gap-2"><span>📤</span><span>ลงประกาศใหม่</span></span>
+          <Link href="/create" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition">
+            <div className="flex items-center gap-3">
+              <span className="text-xl">📤</span>
+              <div>
+                <div className="text-sm font-semibold text-gray-800">ลงประกาศใหม่</div>
+                <div className="text-[11px] text-gray-400">ขายหรือหาบิบ โรงแรม อุปกรณ์</div>
+              </div>
+            </div>
             <span className="text-gray-300">→</span>
           </Link>
         </div>
 
         {/* How reputation works */}
-        <div className="bg-blue-50 rounded-2xl p-4">
-          <h3 className="font-bold text-sm text-blue-800 mb-2">คะแนนความน่าเชื่อถือคำนวณอย่างไร?</h3>
-          <div className="space-y-1.5 text-xs text-blue-700">
-            <div className="flex items-center gap-2">
-              <span className="text-emerald-600 font-bold">+5</span>
-              <span>ต่อดีลสำเร็จ</span>
+        <div className="bg-gray-50 rounded-2xl p-4 border border-gray-100">
+          <h3 className="font-semibold text-sm text-gray-600 mb-3">Trust Score คำนวณอย่างไร?</h3>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between bg-white rounded-xl px-3 py-2">
+              <span className="text-sm text-gray-600">ดีลสำเร็จ 1 ครั้ง</span>
+              <span className="text-sm font-bold text-emerald-600">+5</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-red-500 font-bold">-15</span>
-              <span>ต่อการยกเลิก</span>
+            <div className="flex items-center justify-between bg-white rounded-xl px-3 py-2">
+              <span className="text-sm text-gray-600">ยกเลิกดีล 1 ครั้ง</span>
+              <span className="text-sm font-bold text-red-500">−15</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-red-500 font-bold">-10</span>
-              <span>ต่อการไม่ตอบกลับ</span>
+            <div className="flex items-center justify-between bg-white rounded-xl px-3 py-2">
+              <span className="text-sm text-gray-600">ไม่ตอบกลับ 1 ครั้ง</span>
+              <span className="text-sm font-bold text-red-400">−10</span>
             </div>
           </div>
-          <div className="mt-2 pt-2 border-t border-blue-100 text-[11px] text-blue-600 space-y-0.5">
-            <div>🩶 0-55 คะแนน = ใหม่</div>
-            <div>💙 56-80 คะแนน = Trusted</div>
-            <div>💚 81+ คะแนน = Highly Trusted</div>
+          <div className="mt-3 pt-3 border-t border-gray-100 grid grid-cols-3 gap-2 text-center text-[11px]">
+            <div className="bg-white rounded-lg py-1.5 px-2">
+              <div className="font-bold text-gray-500">🩶 ใหม่</div>
+              <div className="text-gray-400">0–55</div>
+            </div>
+            <div className="bg-blue-50 rounded-lg py-1.5 px-2">
+              <div className="font-bold text-blue-600">💙 Trusted</div>
+              <div className="text-blue-400">56–80</div>
+            </div>
+            <div className="bg-emerald-50 rounded-lg py-1.5 px-2">
+              <div className="font-bold text-emerald-600">💚 Highly</div>
+              <div className="text-emerald-400">81+</div>
+            </div>
           </div>
         </div>
 

@@ -410,7 +410,7 @@ function CreateListingPage() {
       insertData.distance = gearType || 'gear'
       insertData.gear_type = gearType
     } else if (category === 'shoes') {
-      insertData.event_id = null
+      insertData.event_id = selectedEvent?.id || null
       insertData.distance = shoeSize || 'shoes'
       insertData.shoe_brand = shoeBrand
       insertData.shoe_model = shoeModel
@@ -528,15 +528,15 @@ function CreateListingPage() {
         {/* Form */}
         <div className="bg-white rounded-2xl p-4 shadow-sm space-y-4">
 
-          {/* ── Event Search (for event-based categories + gear optional) ── */}
-          {(catDef.requiresEvent || category === 'gear') && (
+          {/* ── Event Search (for event-based categories + gear/shoes optional) ── */}
+          {(catDef.requiresEvent || category === 'gear' || category === 'shoes') && (
             <>
               <div ref={dropdownRef} className="relative">
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   งานวิ่ง {catDef.requiresEvent ? '*' : ''}
-                  {category === 'gear' && (
+                  {(category === 'gear' || category === 'shoes') && (
                     <span className="text-[10px] text-gray-400 font-normal ml-1">
-                      (การระบุชื่องานวิ่งทำให้ดีลสำเร็จง่ายขึ้น)
+                      (ไม่บังคับ — ระบุเพื่อให้ปรากฏในหน้างานวิ่งนั้น)
                     </span>
                   )}
                 </label>
