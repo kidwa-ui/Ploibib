@@ -1,4 +1,4 @@
--- Migration v9: event slug + listing expiration
+-- Migration v9: event slug + listing expiration + pg_cron
 
 -- ─── 1. SLUG ON EVENTS ───────────────────────────────────────────────────────
 
@@ -27,20 +27,12 @@ DECLARE
   final_slug text;
   counter int := 0;
 BEGIN
-  -- Only auto-generate if slug not already supplied
-  IF NEW.slug IS NOT NULL THEN
-    RETURN NEW;
-  END IF;
-
-  -- Prefer name_en; skip if neither is set
-  IF NEW.name_en IS NULL OR NEW.name_en = '' THEN
-    RETURN NEW;
-  END IF;
+  IF NEW.slug IS NOT NULL THEN RETURN NEW; END IF;
+  IF NEW.name_en IS NULL OR NEW.name_en = '' THEN RETURN NEW; END IF;
 
   base_slug := slugify(NEW.name_en);
   final_slug := base_slug;
 
-  -- Handle collisions by appending -2, -3, ...
   LOOP
     EXIT WHEN NOT EXISTS (SELECT 1 FROM events WHERE slug = final_slug AND id <> NEW.id);
     counter := counter + 1;
@@ -59,33 +51,56 @@ CREATE TRIGGER trg_events_set_slug
 
 -- ─── 2. LISTING EXPIRATION ───────────────────────────────────────────────────
 
--- Add expires_at column: defaults to 60 days from creation
-ALTER TABLE listings ADD COLUMN IF NOT EXISTS expires_at timestamptz
-  DEFAULT (now() + interval '60 days');
+-- expires_at:
+--   • listing WITH event_id  → expires the day after the event (event_date + 1)
+--   • listing WITHOUT event_id (gear/shoes) → expires 60 days from creation
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS expires_at timestamptz;
 
--- Backfill existing rows that have no expires_at
-UPDATE listings
-SET expires_at = created_at + interval '60 days'
-WHERE expires_at IS NULL;
+-- Trigger: set expires_at automatically on INSERT
+CREATE OR REPLACE FUNCTION listings_set_expires_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.event_id IS NOT NULL THEN
+    -- Expire day after the event so listings don't vanish on race day itself
+    SELECT (event_date + interval '1 day')::timestamptz
+    INTO NEW.expires_at
+    FROM events WHERE id = NEW.event_id;
+  END IF;
 
--- Update expire_old_listings() to also catch time-expired listings
+  -- Fallback: no event (gear/shoes) or event not found → 60 days
+  IF NEW.expires_at IS NULL THEN
+    NEW.expires_at := NEW.created_at + interval '60 days';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_listings_set_expires_at ON listings;
+CREATE TRIGGER trg_listings_set_expires_at
+  BEFORE INSERT ON listings
+  FOR EACH ROW EXECUTE FUNCTION listings_set_expires_at();
+
+-- Backfill existing listings
+UPDATE listings l
+SET expires_at = COALESCE(
+  -- Event-linked: use event_date + 1
+  (SELECT (e.event_date + interval '1 day')::timestamptz FROM events e WHERE e.id = l.event_id),
+  -- Non-event: 60 days from creation
+  l.created_at + interval '60 days'
+)
+WHERE l.expires_at IS NULL;
+
+-- Updated expire function: single condition — just check expires_at
 CREATE OR REPLACE FUNCTION expire_old_listings()
 RETURNS integer AS $$
 DECLARE
   expired_count integer;
 BEGIN
-  UPDATE listings l
+  UPDATE listings
   SET status = 'expired'
-  WHERE l.status = 'waiting'
-    AND (
-      -- Event has already passed
-      EXISTS (
-        SELECT 1 FROM events e
-        WHERE e.id = l.event_id AND e.event_date < CURRENT_DATE
-      )
-      -- OR listing lifetime exceeded 60 days
-      OR l.expires_at < now()
-    );
+  WHERE status = 'waiting'
+    AND expires_at < now();
   GET DIAGNOSTICS expired_count = ROW_COUNT;
   RETURN expired_count;
 END;
@@ -93,3 +108,17 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 GRANT EXECUTE ON FUNCTION expire_old_listings() TO authenticated;
 GRANT EXECUTE ON FUNCTION expire_old_listings() TO anon;
+
+-- ─── 3. PG_CRON — run expire_old_listings every day at 03:00 ─────────────────
+-- NOTE: pg_cron must be enabled in Supabase Dashboard first:
+--   Database → Extensions → pg_cron → Enable
+--
+-- If already scheduled, unschedule first to avoid duplicates
+SELECT cron.unschedule('expire-listings-daily')
+WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'expire-listings-daily');
+
+SELECT cron.schedule(
+  'expire-listings-daily',
+  '0 3 * * *',
+  $$SELECT expire_old_listings();$$
+);
