@@ -116,24 +116,24 @@ function OrderRow({
     <div className="overflow-hidden border-b border-gray-50 last:border-0">
       <button
         onClick={() => setExpandedKey(open ? null : rowKey)}
-        className={`w-full px-3 py-2.5 flex items-center gap-2.5 text-left transition
+        className={`w-full px-2 py-2 flex items-center gap-1.5 text-left transition
           ${open ? (isBuy ? 'bg-blue-50' : 'bg-emerald-50') : 'bg-white hover:bg-gray-50'}`}
       >
-        {/* Quantity depth bar */}
-        <div className="w-10 h-1 bg-gray-100 rounded-full overflow-hidden shrink-0">
+        {/* Depth bar */}
+        <div className="w-6 h-1 bg-gray-100 rounded-full overflow-hidden shrink-0">
           <div
             className={`h-full rounded-full ${isBuy ? 'bg-blue-400' : 'bg-emerald-500'}`}
             style={{ width: `${barWidth}%` }}
           />
         </div>
-        <span className={`font-bold text-sm flex-1 ${isBuy ? 'text-blue-700' : 'text-emerald-700'}`}>
-          {isHidden ? '🔒 ราคาซ่อน' : `฿${price?.toLocaleString()}`}
+        <span className={`font-bold text-xs flex-1 truncate ${isBuy ? 'text-blue-700' : 'text-emerald-700'}`}>
+          {isHidden ? '🔒 ซ่อน' : `฿${price?.toLocaleString()}`}
         </span>
-        <span className={`text-xs font-medium tabular-nums ${isBuy ? 'text-blue-400' : 'text-emerald-500'}`}>
+        <span className={`text-[10px] font-semibold tabular-nums shrink-0 ${isBuy ? 'text-blue-400' : 'text-emerald-500'}`}>
           ×{items.length}
         </span>
         <svg
-          className={`w-3 h-3 transition-transform shrink-0 ${open ? 'rotate-180' : ''} text-gray-300`}
+          className={`w-2.5 h-2.5 transition-transform shrink-0 ${open ? 'rotate-180' : ''} text-gray-300`}
           fill="none" stroke="currentColor" viewBox="0 0 24 24"
         >
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -155,7 +155,6 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
   const [listings, setListings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [activeDistance, setActiveDistance] = useState('')
-  const [activeTab, setActiveTab] = useState<'sell' | 'buy'>('sell')
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
   const [pendingSellCount, setPendingSellCount] = useState(0)
@@ -319,11 +318,8 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
   const thaiDate = new Date(event.event_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })
   const allEventDistances: string[] = event.available_distances || []
 
-  // Active side data
-  const activeRows = activeTab === 'sell' ? sellRows : buyRows
-  const activeHidden = activeTab === 'sell' ? sellHidden : buyHidden
-  const activeCount = activeTab === 'sell' ? sells.length : buys.length
-  const maxCount = Math.max(1, ...activeRows.map(r => r.items.length), activeHidden.length > 0 ? activeHidden.length : 0)
+  const buyMaxCount = Math.max(1, ...buyRows.map(r => r.items.length), buyHidden.length > 0 ? buyHidden.length : 0)
+  const sellMaxCount = Math.max(1, ...sellRows.map(r => r.items.length), sellHidden.length > 0 ? sellHidden.length : 0)
 
   return (
     <div className="pb-24">
@@ -397,76 +393,70 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
         {activeDistance ? (
           <div className="space-y-3">
 
-            {/* Order Book — main focus */}
-            <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+            {/* Pending negotiation notice */}
+            {sells.length === 0 && pendingSellCount > 0 && (
+              <div className="bg-amber-50 border border-amber-100 rounded-xl p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <span className="text-xl shrink-0">💬</span>
+                  <div>
+                    <div className="text-sm font-semibold text-amber-800 mb-1">มีบิบอยู่นะ แต่กำลังมีคนยื่นข้อเสนออยู่!</div>
+                    <div className="text-xs text-amber-700">ขณะนี้มีผู้สนใจกำลังเจรจากับผู้ขายอยู่ {pendingSellCount} รายการ</div>
+                  </div>
+                </div>
+              </div>
+            )}
 
-              {/* Header with segmented control */}
-              <div className="flex items-center justify-between px-3.5 pt-3 pb-2 border-b border-gray-50">
-                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Order Book</span>
-                <div className="flex bg-gray-100 rounded-lg p-0.5">
-                  <button
-                    onClick={() => { setActiveTab('sell'); setExpandedKey(null) }}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
-                      activeTab === 'sell'
-                        ? 'bg-emerald-500 text-white shadow-sm'
-                        : 'text-gray-500 hover:text-gray-700'
-                    }`}
-                  >
-                    ปล่อยบิบ{sells.length > 0 ? ` ${sells.length}` : ''}
-                  </button>
-                  <button
-                    onClick={() => { setActiveTab('buy'); setExpandedKey(null) }}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
-                      activeTab === 'buy'
-                        ? 'bg-blue-500 text-white shadow-sm'
-                        : 'text-gray-500 hover:text-gray-700'
-                    }`}
-                  >
-                    ตั้งรับ{buys.length > 0 ? ` ${buys.length}` : ''}
-                  </button>
+            {/* Order Book — 2-column side by side */}
+            <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+              {/* Column headers */}
+              <div className="grid grid-cols-2 divide-x divide-gray-100 border-b border-gray-100">
+                <div className="px-3 py-2.5 text-center">
+                  <div className="text-xs font-bold text-blue-600">ตั้งรับ (ซื้อ)</div>
+                  <div className="text-[10px] text-blue-400 mt-0.5">BID · {buys.length} รายการ</div>
+                </div>
+                <div className="px-3 py-2.5 text-center">
+                  <div className="text-xs font-bold text-emerald-600">ปล่อยบิบ (ขาย)</div>
+                  <div className="text-[10px] text-emerald-400 mt-0.5">OFFER · {sells.length} รายการ</div>
                 </div>
               </div>
 
-              {/* Pending negotiation notice */}
-              {activeTab === 'sell' && sells.length === 0 && pendingSellCount > 0 && (
-                <div className="mx-3 mt-3 bg-amber-50 border border-amber-100 rounded-xl p-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base shrink-0">💬</span>
-                    <div>
-                      <div className="text-xs font-semibold text-amber-800">มีบิบอยู่ กำลังเจรจา</div>
-                      <div className="text-[11px] text-amber-700">{pendingSellCount} รายการกำลัง pending</div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Order rows */}
-              {activeCount === 0 && !(activeTab === 'sell' && pendingSellCount > 0) ? (
+              {buys.length === 0 && sells.length === 0 && pendingSellCount === 0 ? (
                 <div className="text-center py-10">
                   <div className="text-3xl mb-2">📭</div>
-                  <div className="text-gray-400 text-sm">
-                    {activeTab === 'sell' ? 'ยังไม่มีบิบขาย' : 'ยังไม่มีคนตั้งรับ'}
-                  </div>
+                  <div className="text-gray-400 text-sm">ยังไม่มีประกาศสำหรับระยะ {activeDistance}</div>
                 </div>
               ) : (
-                <div>
-                  {activeHidden.length > 0 && (
-                    <OrderRow
-                      isHidden side={activeTab} items={activeHidden}
-                      rowKey={`${activeTab}-hidden`} expandedKey={expandedKey} setExpandedKey={setExpandedKey}
-                      maxCount={maxCount}
-                    />
-                  )}
-                  {activeRows.map(({ price, items }) => (
-                    <OrderRow
-                      key={`${activeTab}-${price}`} price={price} side={activeTab} items={items}
-                      rowKey={`${activeTab}-${price}`} expandedKey={expandedKey} setExpandedKey={setExpandedKey}
-                      maxCount={maxCount}
-                    />
-                  ))}
+                <div className="grid grid-cols-2 divide-x divide-gray-50 items-start">
+                  {/* Buy column */}
+                  <div>
+                    {buyHidden.length > 0 && (
+                      <OrderRow isHidden side="buy" items={buyHidden} rowKey="buy-hidden"
+                        expandedKey={expandedKey} setExpandedKey={setExpandedKey} maxCount={buyMaxCount} />
+                    )}
+                    {buyRows.map(({ price, items }) => (
+                      <OrderRow key={`buy-${price}`} price={price} side="buy" items={items}
+                        rowKey={`buy-${price}`} expandedKey={expandedKey} setExpandedKey={setExpandedKey} maxCount={buyMaxCount} />
+                    ))}
+                    {buys.length === 0 && (
+                      <div className="text-center py-8 text-xs text-gray-300">ยังไม่มีคนซื้อ</div>
+                    )}
+                  </div>
+                  {/* Sell column */}
+                  <div>
+                    {sellHidden.length > 0 && (
+                      <OrderRow isHidden side="sell" items={sellHidden} rowKey="sell-hidden"
+                        expandedKey={expandedKey} setExpandedKey={setExpandedKey} maxCount={sellMaxCount} />
+                    )}
+                    {sellRows.map(({ price, items }) => (
+                      <OrderRow key={`sell-${price}`} price={price} side="sell" items={items}
+                        rowKey={`sell-${price}`} expandedKey={expandedKey} setExpandedKey={setExpandedKey} maxCount={sellMaxCount} />
+                    ))}
+                    {sells.length === 0 && (
+                      <div className="text-center py-8 text-xs text-gray-300">ยังไม่มีคนขาย</div>
+                    )}
+                  </div>
                 </div>
               )}
-              <div className="h-2" />
             </div>
 
             {/* Price History Chart */}
@@ -564,8 +554,11 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
                           <span className="font-extrabold text-sm text-orange-600">
                             {l.price_mode === 'hidden' ? '🔒 ราคาซ่อน' : `฿${l.asking_price?.toLocaleString()}`}
                           </span>
-                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${l.type === 'sell' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
-                            {l.type === 'sell' ? 'ขาย' : 'หา'}
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                            l.listing_mode === 'rent' ? 'bg-amber-50 text-amber-600' :
+                            l.type === 'sell' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'
+                          }`}>
+                            {l.listing_mode === 'rent' ? '🔄 ให้เช่า' : l.type === 'sell' ? 'ขาย' : 'หา'}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 mt-1.5">
@@ -582,7 +575,7 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
                       {l.type === 'sell' ? (
                         <Link href={`/offer/${l.id}`}
                           className="shrink-0 px-3 py-2 bg-orange-500 text-white text-[10px] font-bold rounded-lg hover:bg-orange-600 transition self-center">
-                          สนใจ →
+                          {l.listing_mode === 'rent' ? 'เช่า →' : 'สนใจ →'}
                         </Link>
                       ) : (
                         <Link href={`/sell-offer/${l.id}`}
