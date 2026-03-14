@@ -287,9 +287,11 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
     </div>
   )
 
-  // Separate hotel listings from bib listings
+  // Separate listings by category
   const hotelListings = listings.filter((l: any) => l.category === 'hotel')
-  const bibListings = listings.filter((l: any) => l.category !== 'hotel')
+  const gearListings = listings.filter((l: any) => l.category === 'gear')
+  const shoesListings = listings.filter((l: any) => l.category === 'shoes')
+  const bibListings = listings.filter((l: any) => l.category === 'bib_road' || l.category === 'bib_trail')
 
   const distancesWithListings = new Set(bibListings.map((l: any) => l.distance).filter(Boolean))
   const allDistances: string[] = event.available_distances?.length > 0
@@ -523,6 +525,122 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
                       {l.type === 'sell' ? (
                         <Link href={`/offer/${l.id}`}
                           className="shrink-0 px-3 py-2 bg-purple-500 text-white text-[10px] font-bold rounded-lg hover:bg-purple-600 transition self-center">
+                          สนใจ →
+                        </Link>
+                      ) : (
+                        <Link href={`/sell-offer/${l.id}`}
+                          className="shrink-0 px-3 py-2 bg-emerald-600 text-white text-[10px] font-bold rounded-lg hover:bg-emerald-700 transition self-center">
+                          เสนอ →
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Gear listings */}
+        {gearListings.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 px-1 pt-1">
+              <span className="text-sm font-semibold text-gray-400">🎽 อุปกรณ์วิ่ง</span>
+              <span className="text-xs text-gray-300">{gearListings.length} รายการ</span>
+            </div>
+            <div className="space-y-2">
+              {gearListings.map((l: any) => {
+                const user = l.users
+                const level = repLevel(l._stats)
+                const rep = repLabel[level]
+                return (
+                  <div key={l.id} className="bg-white rounded-xl border border-gray-100 p-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-orange-50 flex items-center justify-center text-base shrink-0">🎽</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-bold text-gray-800 truncate">{l.gear_type || 'อุปกรณ์วิ่ง'}</div>
+                        {l.note && <div className="text-xs text-gray-400 truncate">{l.note}</div>}
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="font-extrabold text-sm text-orange-600">
+                            {l.price_mode === 'hidden' ? '🔒 ราคาซ่อน' : `฿${l.asking_price?.toLocaleString()}`}
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${l.type === 'sell' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
+                            {l.type === 'sell' ? 'ขาย' : 'หา'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1.5">
+                          <Link href={`/profile/${l.user_id}`} className="shrink-0">
+                            {user?.avatar_url
+                              ? <img src={user.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
+                              : <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px]">🏃</div>
+                            }
+                          </Link>
+                          <span className="text-[11px] text-gray-400 truncate">{user?.display_name}</span>
+                          {level !== 'new' && <span className={`w-1.5 h-1.5 rounded-full ${rep.dot}`} />}
+                        </div>
+                      </div>
+                      {l.type === 'sell' ? (
+                        <Link href={`/offer/${l.id}`}
+                          className="shrink-0 px-3 py-2 bg-orange-500 text-white text-[10px] font-bold rounded-lg hover:bg-orange-600 transition self-center">
+                          สนใจ →
+                        </Link>
+                      ) : (
+                        <Link href={`/sell-offer/${l.id}`}
+                          className="shrink-0 px-3 py-2 bg-emerald-600 text-white text-[10px] font-bold rounded-lg hover:bg-emerald-700 transition self-center">
+                          เสนอ →
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Shoes listings */}
+        {shoesListings.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 px-1 pt-1">
+              <span className="text-sm font-semibold text-gray-400">👟 รองเท้าวิ่ง</span>
+              <span className="text-xs text-gray-300">{shoesListings.length} รายการ</span>
+            </div>
+            <div className="space-y-2">
+              {shoesListings.map((l: any) => {
+                const user = l.users
+                const level = repLevel(l._stats)
+                const rep = repLabel[level]
+                return (
+                  <div key={l.id} className="bg-white rounded-xl border border-gray-100 p-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center text-base shrink-0">👟</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-bold text-gray-800 truncate">
+                          {[l.shoe_brand, l.shoe_model].filter(Boolean).join(' ') || 'รองเท้าวิ่ง'}
+                        </div>
+                        {l.shoe_size && <div className="text-xs text-gray-400">Size {l.shoe_size}</div>}
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="font-extrabold text-sm text-rose-600">
+                            {l.price_mode === 'hidden' ? '🔒 ราคาซ่อน' : `฿${l.asking_price?.toLocaleString()}`}
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${l.type === 'sell' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
+                            {l.type === 'sell' ? 'ขาย' : 'หา'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1.5">
+                          <Link href={`/profile/${l.user_id}`} className="shrink-0">
+                            {user?.avatar_url
+                              ? <img src={user.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
+                              : <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px]">🏃</div>
+                            }
+                          </Link>
+                          <span className="text-[11px] text-gray-400 truncate">{user?.display_name}</span>
+                          {level !== 'new' && <span className={`w-1.5 h-1.5 rounded-full ${rep.dot}`} />}
+                        </div>
+                      </div>
+                      {l.type === 'sell' ? (
+                        <Link href={`/offer/${l.id}`}
+                          className="shrink-0 px-3 py-2 bg-rose-500 text-white text-[10px] font-bold rounded-lg hover:bg-rose-600 transition self-center">
                           สนใจ →
                         </Link>
                       ) : (
