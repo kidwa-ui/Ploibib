@@ -39,6 +39,13 @@ export default function ProfilePage() {
   const [myReviews, setMyReviews] = useState<any[]>([])
   const [showAllReviews, setShowAllReviews] = useState(false)
 
+  // Listing management
+  const [editListing, setEditListing] = useState<any>(null)
+  const [editPrice, setEditPrice] = useState('')
+  const [editNote, setEditNote] = useState('')
+  const [editSaving, setEditSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
   const load = useCallback(async () => {
     if (loaded.current) return
     loaded.current = true
@@ -78,6 +85,54 @@ export default function ProfilePage() {
   useEffect(() => {
     getPushPermissionState().then(setPushState)
   }, [])
+
+  const openEditModal = (l: any) => {
+    setEditListing(l)
+    const priceField = l.price_mode === 'hidden'
+      ? (l.type === 'sell' ? l.min_price : l.max_price)
+      : l.asking_price
+    setEditPrice(priceField ? String(priceField) : '')
+    setEditNote(l.note || '')
+  }
+
+  const handleSaveEdit = async () => {
+    if (!editListing) return
+    setEditSaving(true)
+    const updateData: any = { note: editNote || null }
+    const priceVal = parseInt(editPrice)
+    if (!isNaN(priceVal) && priceVal > 0) {
+      if (editListing.price_mode === 'open') {
+        updateData.asking_price = priceVal
+      } else if (editListing.type === 'sell') {
+        updateData.min_price = priceVal
+      } else {
+        updateData.max_price = priceVal
+      }
+    }
+    await supabase.from('listings').update(updateData).eq('id', editListing.id)
+    setMyListings(prev => prev.map(l => l.id === editListing.id ? { ...l, ...updateData } : l))
+    setEditListing(null)
+    setEditSaving(false)
+  }
+
+  const handleDeleteListing = async (listingId: string) => {
+    if (!confirm('ลบประกาศนี้? ดำเนินการแล้วไม่สามารถกู้คืนได้')) return
+    // Check for accepted offers
+    const { data: accepted } = await supabase
+      .from('offers')
+      .select('id')
+      .eq('listing_id', listingId)
+      .in('status', ['accepted', 'completed'])
+      .limit(1)
+    if (accepted && accepted.length > 0) {
+      alert('ไม่สามารถลบประกาศนี้ได้ เนื่องจากมีข้อเสนอที่ตกลงกันแล้ว')
+      return
+    }
+    setDeletingId(listingId)
+    await supabase.from('listings').delete().eq('id', listingId)
+    setMyListings(prev => prev.filter(l => l.id !== listingId))
+    setDeletingId(null)
+  }
 
   const handleTogglePush = async () => {
     setPushLoading(true)
@@ -339,6 +394,15 @@ export default function ProfilePage() {
                     {l.price_mode === 'hidden' && (
                       <div className="text-xs text-gray-400 shrink-0">🔒 ซ่อน</div>
                     )}
+                    <button onClick={() => openEditModal(l)}
+                      className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg bg-gray-50 text-gray-400 hover:bg-blue-50 hover:text-blue-500 transition text-sm">
+                      ✏️
+                    </button>
+                    <button onClick={() => handleDeleteListing(l.id)}
+                      disabled={deletingId === l.id}
+                      className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg bg-gray-50 text-gray-400 hover:bg-red-50 hover:text-red-500 transition text-sm">
+                      {deletingId === l.id ? '…' : '🗑️'}
+                    </button>
                   </div>
                 )
               })}
@@ -497,6 +561,54 @@ export default function ProfilePage() {
           ออกจากระบบ
         </button>
       </div>
+
+      {/* Edit Listing Modal */}
+      {editListing && (
+        <div className="fixed inset-0 bg-black/50 z-[100] flex items-end justify-center" onClick={() => setEditListing(null)}>
+          <div className="w-full max-w-md bg-white rounded-t-3xl p-6 space-y-4 animate-slide-up" onClick={e => e.stopPropagation()}>
+            <div className="text-center">
+              <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-4" />
+              <h3 className="text-lg font-bold text-gray-800">แก้ไขประกาศ</h3>
+            </div>
+            <div className="bg-gray-50 rounded-xl px-3 py-2 text-xs text-gray-500">
+              {editListing.events?.name || 'งานวิ่ง'}
+              {editListing.distance ? ` • ${editListing.distance}` : ''}
+              {' • '}{editListing.type === 'sell' ? 'ขาย' : 'หาซื้อ'}
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                {editListing.price_mode === 'hidden'
+                  ? (editListing.type === 'sell' ? 'ราคาต่ำสุดที่รับได้ (฿)' : 'ราคาสูงสุดที่จ่ายได้ (฿)')
+                  : 'ราคา (฿)'}
+              </label>
+              <input
+                type="number" value={editPrice} onChange={e => setEditPrice(e.target.value)}
+                className="w-full p-3 border border-gray-200 rounded-xl text-sm"
+                placeholder="0"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">โน้ต / รายละเอียดเพิ่มเติม</label>
+              <textarea
+                value={editNote} onChange={e => setEditNote(e.target.value)}
+                rows={3}
+                className="w-full p-3 border border-gray-200 rounded-xl text-sm resize-none"
+                placeholder="เช่น สภาพดี ไม่เคยใช้งาน..."
+              />
+            </div>
+            <div className="flex gap-3 pt-1">
+              <button onClick={() => setEditListing(null)}
+                className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-500 text-sm font-semibold">
+                ยกเลิก
+              </button>
+              <button onClick={handleSaveEdit} disabled={editSaving}
+                className="flex-1 py-3 rounded-xl bg-blue-600 text-white text-sm font-semibold disabled:opacity-60">
+                {editSaving ? 'กำลังบันทึก…' : 'บันทึก'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Stats Detail Modal */}
       {statsModal && (

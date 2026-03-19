@@ -7,14 +7,7 @@ import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
 import { sendNotification } from '@/lib/push-notifications'
 
-const SHIPPING_PROVIDERS = ['Kerry', 'Flash', 'ไปรษณีย์ไทย', 'J&T', 'Shopee Express', 'Lazada Express', 'อื่นๆ']
-const TRACKING_URLS: Record<string, string> = {
-  'Kerry': 'https://th.kerryexpress.com/th/track/?track=',
-  'Flash': 'https://flashexpress.com/fle/tracking?se=',
-  'ไปรษณีย์ไทย': 'https://track.thailandpost.co.th/?trackNumber=',
-  'J&T': 'https://www.jtexpress.co.th/index/query/gzquery.html?billcode=',
-  'Shopee Express': 'https://spx.co.th/track?id=',
-}
+const SHIPPING_PROVIDERS = ['Kerry', 'Flash', 'ไปรษณีย์ไทย', 'J&T', 'อื่นๆ']
 
 export default function NotificationsPage() {
   const router = useRouter()
@@ -25,6 +18,7 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true)
   const [items, setItems] = useState<any[]>([])
   const [processing, setProcessing] = useState<string | null>(null)
+  const [copiedTracking, setCopiedTracking] = useState(false)
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   // Review modal
@@ -442,7 +436,7 @@ export default function NotificationsPage() {
                           <div className="font-semibold text-blue-700">🤝 นัดเจอ</div>
                           <div className="text-xs text-blue-600">📍 {offer.meeting_location}</div>
                           {offer.meeting_date && (
-                            <div className="text-xs text-blue-600">📅 {new Date(offer.meeting_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+                            <div className="text-xs text-blue-600">📅 {new Date(offer.meeting_date).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
                           )}
                         </div>
                       )}
@@ -452,18 +446,24 @@ export default function NotificationsPage() {
                         <div className="bg-purple-50 rounded-xl p-3 text-sm space-y-1">
                           <div className="font-semibold text-purple-700">📮 ส่งขนส่ง</div>
                           <div className="text-xs text-purple-600">ขนส่ง: {offer.shipping_provider}</div>
-                          {offer.tracking_number && (
-                            <div className="text-xs text-purple-600">เลขพัสดุ: {offer.tracking_number}</div>
-                          )}
                           {offer.shipping_cost > 0 && (
                             <div className="text-xs text-purple-600">ค่าส่ง: ฿{offer.shipping_cost}</div>
                           )}
-                          {offer.tracking_number && TRACKING_URLS[offer.shipping_provider] && (
-                            <a href={`${TRACKING_URLS[offer.shipping_provider]}${offer.tracking_number}`}
-                              target="_blank" rel="noopener noreferrer"
-                              className="inline-block mt-1 px-3 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg">
-                              🔍 เช็คสถานะพัสดุ
-                            </a>
+                          {offer.tracking_number && (
+                            <div className="flex items-center gap-2 mt-1">
+                              <div className="flex-1 bg-white border border-purple-200 rounded-lg px-2.5 py-1.5 text-xs text-purple-700 font-mono select-all">
+                                {offer.tracking_number}
+                              </div>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(offer.tracking_number)
+                                  setCopiedTracking(true)
+                                  setTimeout(() => setCopiedTracking(false), 2000)
+                                }}
+                                className="shrink-0 px-2.5 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg">
+                                {copiedTracking ? '✓ คัดลอกแล้ว' : 'คัดลอก'}
+                              </button>
+                            </div>
                           )}
                         </div>
                       )}
