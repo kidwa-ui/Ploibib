@@ -18,6 +18,7 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(true)
   const [newMessage, setNewMessage] = useState('')
   const [sending, setSending] = useState(false)
+  const [sendError, setSendError] = useState(false)
   const [chatExpired, setChatExpired] = useState(false)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -96,6 +97,8 @@ export default function ChatPage() {
     const content = newMessage.trim()
     setNewMessage('')
 
+    setSendError(false)
+
     // Optimistic add
     const optimistic = {
       id: 'temp-' + Date.now(),
@@ -107,11 +110,20 @@ export default function ChatPage() {
     }
     setMessages(prev => [...prev, optimistic])
 
-    await supabase.from('messages').insert({
+    const { error: insertError } = await supabase.from('messages').insert({
       offer_id: offerId,
       sender_id: user.id,
       content,
     })
+
+    if (insertError) {
+      // Remove optimistic message and show error
+      setMessages(prev => prev.filter(m => m.id !== optimistic.id))
+      setNewMessage(content)
+      setSendError(true)
+      setSending(false)
+      return
+    }
 
     await fetchMessages()
     setSending(false)
@@ -171,15 +183,29 @@ export default function ChatPage() {
           </div>
         )}
 
-        {messages.map((msg: any) => {
+        {messages.map((msg: any, idx: number) => {
           const isMe = msg.sender_id === user?.id
-          const msgTime = new Date(msg.created_at).toLocaleTimeString('th-TH', {
+          const msgDate = new Date(msg.created_at)
+          const msgTime = msgDate.toLocaleTimeString('th-TH', {
             hour: '2-digit',
             minute: '2-digit',
           })
+          const msgDay = msgDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })
+          const prevMsgDay = idx > 0
+            ? new Date(messages[idx - 1].created_at).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })
+            : null
+          const showDateSeparator = msgDay !== prevMsgDay
 
           return (
-            <div key={msg.id} className={`flex gap-2 ${isMe ? 'flex-row-reverse' : ''}`}>
+            <div key={msg.id}>
+              {showDateSeparator && (
+                <div className="flex items-center gap-2 my-3">
+                  <div className="flex-1 h-px bg-gray-200" />
+                  <span className="text-[10px] text-gray-400 shrink-0">{msgDay}</span>
+                  <div className="flex-1 h-px bg-gray-200" />
+                </div>
+              )}
+            <div className={`flex gap-2 ${isMe ? 'flex-row-reverse' : ''}`}>
               {!isMe && (
                 <div className="shrink-0">
                   {otherUser?.avatar_url ? (
@@ -202,12 +228,19 @@ export default function ChatPage() {
                 </div>
               </div>
             </div>
+            </div>
           )
         })}
         <div ref={messagesEndRef} />
       </div>
 
       {/* Input area */}
+      {sendError && (
+        <div className="bg-red-50 border-t border-red-100 px-4 py-2 text-xs text-red-600 shrink-0 flex items-center justify-between">
+          <span>ส่งข้อความไม่สำเร็จ กรุณาลองใหม่</span>
+          <button onClick={() => setSendError(false)} className="text-red-400 ml-2">✕</button>
+        </div>
+      )}
       {!chatExpired ? (
         <div className="bg-white border-t border-gray-100 p-3 flex gap-2 shrink-0">
           <input

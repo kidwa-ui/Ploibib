@@ -518,7 +518,12 @@ function CreateListingPage() {
               const c = CATEGORIES[k]
               const active = category === k
               return (
-                <button key={k} type="button" onClick={() => { setCategory(k); setPhotos([]) }}
+                <button key={k} type="button" onClick={() => {
+                  if (k !== category && photos.length > 0) {
+                    if (!confirm('การเปลี่ยนหมวดหมู่จะล้างรูปที่อัปโหลดไว้ทั้งหมด ยืนยันหรือไม่?')) return
+                  }
+                  setCategory(k); setPhotos([])
+                }}
                   className={`flex flex-col items-center gap-1 py-3 px-2 rounded-xl text-xs font-semibold transition border
                     ${active ? `${c.color} text-white border-transparent shadow-sm` : 'bg-white text-gray-500 border-gray-100 hover:border-gray-200'}`}>
                   <span className="text-lg">{c.icon}</span>
@@ -910,13 +915,6 @@ function CreateListingPage() {
           )}
 
           {/* ── SHARED FIELDS ── */}
-
-          {/* Meetup */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">จุดนัดรับ</label>
-            <input type="text" value={meetup} onChange={e => setMeetup(e.target.value)}
-              placeholder="เช่น Expo บางแสน, หน้างานแข่ง" className="w-full p-3 border border-gray-200 rounded-xl text-sm" />
-          </div>
 
           {/* Photo Upload */}
           {type === 'sell' && (
