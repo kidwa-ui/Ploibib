@@ -94,23 +94,10 @@ export default function BottomNav() {
       {/* Spacer so page content doesn't hide behind nav */}
       <div className="h-20" />
 
-      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-50">
-        {/* FAB — floating create button */}
-        <Link
-          href="/create"
-          className={`absolute left-1/2 -translate-x-1/2 -top-7 w-14 h-14 rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 transition-all active:scale-95
-            ${isCreateActive
-              ? 'bg-blue-700 ring-4 ring-blue-200'
-              : 'bg-blue-600 hover:bg-blue-700'}`}
-          aria-label="ลงขาย"
-        >
-          <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-        </Link>
+      {/* Nav bar */}
+      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-white/95 backdrop-blur-xl border-t border-gray-100 shadow-2xl shadow-gray-300/40">
+        <div className="flex items-end px-2 pt-2 pb-3">
 
-        {/* Nav bar */}
-        <div className="bg-white/95 backdrop-blur-xl border-t border-gray-100 px-2 pt-2 pb-3 flex items-center shadow-2xl shadow-gray-200/60">
           {/* Left two tabs */}
           {sideTabs.slice(0, 2).map(t => {
             const active = t.href === '/' ? pathname === '/' : pathname.startsWith(t.href)
@@ -120,13 +107,17 @@ export default function BottomNav() {
                   ${active ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}>
                 <t.Icon active={active} />
                 <span className={`text-[10px] mt-0.5 ${active ? 'font-bold' : 'font-medium'}`}>{t.label}</span>
-                {active && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-blue-600" />}
+                {active && (
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-blue-600" />
+                )}
               </Link>
             )
           })}
 
-          {/* Center spacer for FAB */}
-          <div className="flex-1" />
+          {/* Center placeholder for FAB */}
+          <div className="flex-1 flex justify-center">
+            <div className="w-14" />
+          </div>
 
           {/* Right two tabs */}
           {sideTabs.slice(2).map(t => {
@@ -137,7 +128,9 @@ export default function BottomNav() {
                   ${active ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}>
                 <t.Icon active={active} />
                 <span className={`text-[10px] mt-0.5 ${active ? 'font-bold' : 'font-medium'}`}>{t.label}</span>
-                {active && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-blue-600" />}
+                {active && (
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-blue-600" />
+                )}
                 {t.href === '/matches' && pendingCount > 0 && (
                   <span className="absolute top-0 right-3 min-w-[16px] h-4 px-1 bg-red-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold">
                     {pendingCount > 9 ? '9+' : pendingCount}
@@ -148,6 +141,19 @@ export default function BottomNav() {
           })}
         </div>
       </div>
+
+      {/* FAB — separate element on top of nav bar, full circle visible */}
+      <Link
+        href="/create"
+        className={`fixed left-1/2 -translate-x-1/2 z-50 w-14 h-14 rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 ring-4 ring-white transition-all active:scale-95
+          ${isCreateActive ? 'bg-blue-700' : 'bg-blue-600 hover:bg-blue-700'}`}
+        style={{ bottom: '44px' }}
+        aria-label="ลงขาย"
+      >
+        <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+      </Link>
     </>
   )
 }
