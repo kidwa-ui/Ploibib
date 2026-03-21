@@ -68,63 +68,129 @@ export default async function HomePage() {
 
       <div className="p-4 space-y-5 pb-4">
 
-        {/* Hero Banner */}
-        <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 rounded-3xl p-5 text-white min-h-[148px] flex flex-col justify-between">
-          {/* Decorative circles */}
-          <div className="absolute -top-8 -right-8 w-40 h-40 bg-white/5 rounded-full" />
-          <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-white/5 rounded-full" />
-          <div className="absolute top-4 right-0 w-28 h-28 bg-blue-400/10 rounded-full" />
+        {/* Hero Banner — Sky theme */}
+        <div className="relative overflow-hidden rounded-3xl text-white" style={{ background: 'linear-gradient(135deg, #60C8F5 0%, #3A9FE8 30%, #2272CC 65%, #1A4FAA 100%)' }}>
+          {/* Sky atmosphere layers */}
+          <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse at 70% 0%, rgba(255,255,255,0.18) 0%, transparent 60%)' }} />
+          <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse at 20% 100%, rgba(30,80,180,0.4) 0%, transparent 55%)' }} />
 
-          {/* Runner SVG illustration */}
-          <div className="absolute right-3 bottom-0 opacity-90 pointer-events-none select-none">
-            <svg width="110" height="110" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-              {/* Body glow */}
-              <ellipse cx="72" cy="95" rx="22" ry="5" fill="rgba(255,255,255,0.12)" />
+          {/* Clouds */}
+          <svg className="absolute top-3 left-0 w-full opacity-20 pointer-events-none" viewBox="0 0 360 60" fill="none">
+            <ellipse cx="60" cy="22" rx="50" ry="16" fill="white"/>
+            <ellipse cx="90" cy="18" rx="35" ry="13" fill="white"/>
+            <ellipse cx="40" cy="26" rx="30" ry="12" fill="white"/>
+            <ellipse cx="260" cy="30" rx="45" ry="15" fill="white"/>
+            <ellipse cx="290" cy="26" rx="32" ry="12" fill="white"/>
+            <ellipse cx="240" cy="34" rx="28" ry="11" fill="white"/>
+          </svg>
+
+          {/* Globe + Runner SVG — right side */}
+          <div className="absolute right-0 bottom-0 pointer-events-none select-none">
+            <svg width="155" height="155" viewBox="0 0 155 155" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="globeGrad" cx="38%" cy="32%" r="62%">
+                  <stop offset="0%" stopColor="#7DD3FC"/>
+                  <stop offset="45%" stopColor="#2563EB"/>
+                  <stop offset="100%" stopColor="#1E3A8A"/>
+                </radialGradient>
+                <clipPath id="gc">
+                  <circle cx="95" cy="100" r="50"/>
+                </clipPath>
+              </defs>
+
+              {/* Globe shadow */}
+              <ellipse cx="95" cy="152" rx="38" ry="8" fill="rgba(0,0,50,0.25)"/>
+
+              {/* Globe */}
+              <circle cx="95" cy="100" r="50" fill="url(#globeGrad)"/>
+
+              {/* Globe grid lines */}
+              <g clipPath="url(#gc)" stroke="white" strokeWidth="0.7" opacity="0.3" fill="none">
+                {/* Latitude */}
+                <line x1="45" y1="100" x2="145" y2="100"/>
+                <ellipse cx="95" cy="100" rx="50" ry="18"/>
+                <ellipse cx="95" cy="100" rx="50" ry="36"/>
+                {/* Longitude */}
+                <line x1="95" y1="50" x2="95" y2="150"/>
+                <ellipse cx="95" cy="100" rx="20" ry="50"/>
+                <ellipse cx="95" cy="100" rx="38" ry="50"/>
+              </g>
+
+              {/* Globe highlight */}
+              <ellipse cx="75" cy="76" rx="15" ry="10" fill="white" opacity="0.15" transform="rotate(-25 75 76)"/>
+
+              {/* Runner — orange/yellow, dynamic running pose */}
               {/* Head */}
-              <circle cx="72" cy="28" r="11" fill="#FCD34D" />
-              {/* Torso leaning forward */}
-              <path d="M72 39 C68 52 62 60 58 68" stroke="#F9FAFB" strokeWidth="5.5" strokeLinecap="round"/>
-              {/* Left arm back */}
-              <path d="M68 46 C60 42 56 40 52 38" stroke="#BFDBFE" strokeWidth="4" strokeLinecap="round"/>
-              {/* Right arm forward */}
-              <path d="M70 50 C76 44 82 41 88 40" stroke="#BFDBFE" strokeWidth="4" strokeLinecap="round"/>
-              {/* Left leg forward */}
-              <path d="M58 68 C54 78 52 86 53 94" stroke="#F9FAFB" strokeWidth="5" strokeLinecap="round"/>
-              <path d="M53 94 C51 99 48 101 44 101" stroke="#F9FAFB" strokeWidth="4.5" strokeLinecap="round"/>
-              {/* Right leg back */}
-              <path d="M60 66 C64 76 68 84 70 92" stroke="#BFDBFE" strokeWidth="5" strokeLinecap="round"/>
-              <path d="M70 92 C72 97 76 99 80 98" stroke="#BFDBFE" strokeWidth="4.5" strokeLinecap="round"/>
-              {/* Bib number */}
-              <rect x="61" y="46" width="14" height="12" rx="2" fill="white" opacity="0.9"/>
-              <text x="68" y="56" textAnchor="middle" fontSize="7" fontWeight="bold" fill="#2563EB">BIB</text>
+              <circle cx="90" cy="28" r="9" fill="#FCD34D"/>
+              {/* Hair/cap hint */}
+              <path d="M83 23 Q90 17 97 23" stroke="#F59E0B" strokeWidth="2" fill="none"/>
+
+              {/* Torso (leaning forward) */}
+              <path d="M90 37 C87 48 83 56 79 65" stroke="#F97316" strokeWidth="6.5" strokeLinecap="round"/>
+
+              {/* Left arm (swinging back) */}
+              <path d="M87 44 C80 39 74 37 68 38" stroke="#FB923C" strokeWidth="4" strokeLinecap="round"/>
+              {/* Left forearm */}
+              <path d="M68 38 C64 34 61 31 60 28" stroke="#FB923C" strokeWidth="3.5" strokeLinecap="round"/>
+
+              {/* Right arm (swinging forward) */}
+              <path d="M89 47 C96 42 103 40 109 42" stroke="#FCD34D" strokeWidth="4" strokeLinecap="round"/>
+              {/* Right forearm */}
+              <path d="M109 42 C113 46 115 50 114 53" stroke="#FCD34D" strokeWidth="3.5" strokeLinecap="round"/>
+
+              {/* Left leg (stride forward) */}
+              <path d="M81 63 C76 74 73 83 74 93" stroke="#F97316" strokeWidth="5.5" strokeLinecap="round"/>
+              {/* Left foot */}
+              <path d="M74 93 C72 99 67 102 62 100" stroke="#F97316" strokeWidth="5" strokeLinecap="round"/>
+
+              {/* Right leg (stride back/up) */}
+              <path d="M81 63 C86 74 90 83 90 93" stroke="#FDBA74" strokeWidth="5.5" strokeLinecap="round"/>
+              {/* Right foot */}
+              <path d="M90 93 C92 99 98 101 103 98" stroke="#FDBA74" strokeWidth="5" strokeLinecap="round"/>
+
+              {/* Bib */}
+              <rect x="79" y="46" width="14" height="11" rx="2" fill="white" opacity="0.92"/>
+              <text x="86" y="54.5" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#2563EB">BIB</text>
+
               {/* Motion lines */}
-              <path d="M38 55 L30 55" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.4"/>
-              <path d="M36 63 L26 63" stroke="white" strokeWidth="2" strokeLinecap="round" opacity="0.3"/>
-              <path d="M37 71 L29 71" stroke="white" strokeWidth="1.5" strokeLinecap="round" opacity="0.2"/>
+              <path d="M64 52 L54 52" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.55"/>
+              <path d="M62 61 L50 61" stroke="white" strokeWidth="2" strokeLinecap="round" opacity="0.4"/>
+              <path d="M63 70 L53 70" stroke="white" strokeWidth="1.5" strokeLinecap="round" opacity="0.25"/>
+
+              {/* Stars/sparkles */}
+              <circle cx="118" cy="28" r="2" fill="white" opacity="0.7"/>
+              <circle cx="108" cy="18" r="1.5" fill="white" opacity="0.5"/>
+              <circle cx="125" cy="42" r="1.5" fill="white" opacity="0.5"/>
+              <circle cx="50" cy="52" r="1.5" fill="white" opacity="0.4"/>
             </svg>
           </div>
 
-          <div className="relative">
-            <div className="text-[11px] text-blue-200 font-semibold tracking-wider uppercase mb-1">Marketplace</div>
-            <h2 className="text-[22px] font-extrabold leading-tight mb-1">ตลาดนักวิ่ง</h2>
-            <p className="text-[12px] text-blue-100 leading-relaxed max-w-[55%]">บิบ โรงแรม อุปกรณ์ รองเท้า<br/>ซื้อขายอย่างปลอดภัย</p>
-          </div>
+          {/* Text content */}
+          <div className="relative px-5 pt-5 pb-5">
+            <div className="text-[11px] font-semibold tracking-widest uppercase mb-1" style={{ color: 'rgba(255,255,255,0.75)' }}>Marketplace</div>
+            <h2 className="text-[24px] font-extrabold leading-tight mb-1 drop-shadow-sm">ตลาดนักวิ่ง</h2>
+            <p className="text-[12px] leading-relaxed max-w-[52%]" style={{ color: 'rgba(255,255,255,0.85)' }}>
+              บิบ โรงแรม อุปกรณ์ รองเท้า<br/>ซื้อขายอย่างปลอดภัย
+            </p>
 
-          <div className="flex gap-2.5 relative mt-4">
-            <Link href="/create"
-              className="bg-white text-blue-700 px-4 py-2.5 rounded-2xl font-bold text-[13px] flex items-center gap-1.5 shadow-lg shadow-blue-900/20 hover:bg-blue-50 transition active:scale-95">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-              </svg>
-              ลงขาย
-            </Link>
-            <Link href="/search"
-              className="bg-yellow-400 text-yellow-900 px-4 py-2.5 rounded-2xl font-bold text-[13px] flex items-center gap-1.5 shadow-lg shadow-yellow-600/20 hover:bg-yellow-300 transition active:scale-95">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72m-13.5 8.65h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .415.336.75.75.75z" />
-              </svg>
-              เข้าตลาด
-            </Link>
+            <div className="flex gap-2.5 mt-4">
+              <Link href="/create"
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl font-bold text-[13px] shadow-lg active:scale-95 transition"
+                style={{ background: 'rgba(255,255,255,0.2)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.35)', color: 'white' }}>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                </svg>
+                ลงขาย
+              </Link>
+              <Link href="/search"
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl font-bold text-[13px] shadow-lg active:scale-95 transition"
+                style={{ background: 'rgba(255,255,255,0.95)', color: '#1D4ED8' }}>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                </svg>
+                เข้าตลาด
+              </Link>
+            </div>
           </div>
         </div>
 
