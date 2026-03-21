@@ -44,3 +44,15 @@ body {
 .fab-halo {
   animation: fab-halo 2.8s ease-in-out infinite;
 }
+
+/* Sky header — cloud drift animations */
+@keyframes cloud-drift-1 {
+  0%, 100% { transform: translateX(0px); }
+  50% { transform: translateX(18px); }
+}
+@keyframes cloud-drift-2 {
+  0%, 100% { transform: translateX(0px); }
+  50% { transform: translateX(-14px); }
+}
+.cloud-drift-1 { animation: cloud-drift-1 26s ease-in-out infinite; }
+.cloud-drift-2 { animation: cloud-drift-2 32s ease-in-out infinite; }
