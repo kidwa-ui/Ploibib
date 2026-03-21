@@ -21,14 +21,6 @@ function IconSearch({ active }: { active: boolean }) {
   )
 }
 
-function IconCreate({ active }: { active: boolean }) {
-  return (
-    <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.5} viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-    </svg>
-  )
-}
-
 function IconBell({ active }: { active: boolean }) {
   return (
     <svg className="w-6 h-6" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={active ? 0 : 1.5} viewBox="0 0 24 24">
@@ -45,10 +37,9 @@ function IconProfile({ active }: { active: boolean }) {
   )
 }
 
-const tabs = [
+const sideTabs = [
   { href: '/', label: 'หน้าแรก', Icon: IconHome },
   { href: '/search', label: 'ค้นหา', Icon: IconSearch },
-  { href: '/create', label: 'ลงขาย', Icon: IconCreate },
   { href: '/matches', label: 'การแจ้งเตือน', Icon: IconBell },
   { href: '/profile', label: 'ฉัน', Icon: IconProfile },
 ]
@@ -57,7 +48,6 @@ export default function BottomNav() {
   const pathname = usePathname()
   const [pendingCount, setPendingCount] = useState(0)
 
-  // Hide BottomNav on chat pages (chat uses full-screen layout with its own input)
   const isChat = pathname.startsWith('/chat/')
 
   useEffect(() => {
@@ -67,7 +57,6 @@ export default function BottomNav() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
 
-      // Count pending offers + accepted offers needing action
       const [pendingRes, acceptedRes] = await Promise.all([
         supabase
           .from('offers')
@@ -82,7 +71,6 @@ export default function BottomNav() {
       ])
 
       let actionNeeded = pendingRes.count || 0
-      // Count accepted offers where user hasn't confirmed or delivery not set up
       ;(acceptedRes.data || []).forEach((o: any) => {
         const isSeller = o.seller_id === user.id
         const myConfirmed = isSeller ? o.seller_confirmed : o.buyer_confirmed
@@ -99,23 +87,67 @@ export default function BottomNav() {
 
   if (isChat) return null
 
+  const isCreateActive = pathname.startsWith('/create')
+
   return (
-    <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-lg border-t border-gray-100 px-2 py-1.5 flex justify-around z-50">
-      {tabs.map(t => {
-        const active = t.href === '/' ? pathname === '/' : pathname.startsWith(t.href)
-        return (
-          <Link key={t.href} href={t.href}
-            className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition relative ${active ? 'text-red-500' : 'text-gray-400'}`}>
-            <t.Icon active={active} />
-            <span className={`text-[10px] mt-0.5 ${active ? 'font-semibold' : ''}`}>{t.label}</span>
-            {t.href === '/matches' && pendingCount > 0 && (
-              <span className="absolute -top-0.5 right-1 w-4 h-4 bg-red-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold animate-pulse">
-                {pendingCount}
-              </span>
-            )}
-          </Link>
-        )
-      })}
-    </div>
+    <>
+      {/* Spacer so page content doesn't hide behind nav */}
+      <div className="h-20" />
+
+      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-50">
+        {/* FAB — floating create button */}
+        <Link
+          href="/create"
+          className={`absolute left-1/2 -translate-x-1/2 -top-7 w-14 h-14 rounded-full flex items-center justify-center shadow-xl shadow-blue-600/40 transition-all active:scale-95
+            ${isCreateActive
+              ? 'bg-blue-700 ring-4 ring-blue-200'
+              : 'bg-blue-600 hover:bg-blue-700'}`}
+          aria-label="ลงขาย"
+        >
+          <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+        </Link>
+
+        {/* Nav bar */}
+        <div className="bg-white/95 backdrop-blur-xl border-t border-gray-100 px-2 pt-2 pb-3 flex items-center shadow-2xl shadow-gray-200/60">
+          {/* Left two tabs */}
+          {sideTabs.slice(0, 2).map(t => {
+            const active = t.href === '/' ? pathname === '/' : pathname.startsWith(t.href)
+            return (
+              <Link key={t.href} href={t.href}
+                className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-all relative
+                  ${active ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}>
+                <t.Icon active={active} />
+                <span className={`text-[10px] mt-0.5 ${active ? 'font-bold' : 'font-medium'}`}>{t.label}</span>
+                {active && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-blue-600" />}
+              </Link>
+            )
+          })}
+
+          {/* Center spacer for FAB */}
+          <div className="flex-1" />
+
+          {/* Right two tabs */}
+          {sideTabs.slice(2).map(t => {
+            const active = pathname.startsWith(t.href)
+            return (
+              <Link key={t.href} href={t.href}
+                className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-all relative
+                  ${active ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}>
+                <t.Icon active={active} />
+                <span className={`text-[10px] mt-0.5 ${active ? 'font-bold' : 'font-medium'}`}>{t.label}</span>
+                {active && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-blue-600" />}
+                {t.href === '/matches' && pendingCount > 0 && (
+                  <span className="absolute top-0 right-3 min-w-[16px] h-4 px-1 bg-red-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold">
+                    {pendingCount > 9 ? '9+' : pendingCount}
+                  </span>
+                )}
+              </Link>
+            )
+          })}
+        </div>
+      </div>
+    </>
   )
 }
