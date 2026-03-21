@@ -26,3 +26,21 @@ body {
 .animate-slide-up {
   animation: slide-up 0.3s ease-out;
 }
+
+/* FAB idle glow pulse */
+@keyframes fab-glow-pulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50% { opacity: 0.15; transform: scale(1.35); }
+}
+.fab-glow-ring {
+  animation: fab-glow-pulse 2.8s ease-in-out infinite;
+}
+
+/* FAB outer halo breathe */
+@keyframes fab-halo {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 0.3; }
+}
+.fab-halo {
+  animation: fab-halo 2.8s ease-in-out infinite;
+}
