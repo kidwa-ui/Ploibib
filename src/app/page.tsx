@@ -53,140 +53,281 @@ export default async function HomePage() {
 
   return (
     <div>
-      {/* Custom home header */}
-      <div className="sticky top-0 z-20 bg-gradient-to-r from-blue-600 to-blue-500 text-white px-4 py-3.5 flex items-center justify-between shadow-lg shadow-blue-600/20">
-        <div>
-          <div className="text-[11px] text-blue-200 font-medium tracking-widest uppercase">ยินดีต้อนรับสู่</div>
-          <h1 className="text-[19px] font-extrabold tracking-tight leading-tight">PloiBib</h1>
-        </div>
-        <Link href="/profile" className="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition active:scale-95">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+      {/* ── Sky Header ──────────────────────────────────────────────────────── */}
+      <div
+        className="sticky top-0 z-20 overflow-hidden text-white"
+        style={{
+          background: 'linear-gradient(175deg, #88CCFF 0%, #5BAFFF 32%, #4498F5 68%, #3685E8 100%)',
+          paddingBottom: '16px',
+        }}
+      >
+        {/* Sun glow — radial at top center */}
+        <div className="absolute inset-0 pointer-events-none" style={{
+          background: 'radial-gradient(ellipse at 50% -25%, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.12) 45%, transparent 65%)',
+        }} />
+        {/* Light diffusion layer */}
+        <div className="absolute inset-0 pointer-events-none" style={{
+          background: 'linear-gradient(to bottom, rgba(255,255,255,0.18) 0%, transparent 55%)',
+        }} />
+
+        {/* Cloud layer 1 — drifts right slowly */}
+        <div className="cloud-drift-1 absolute inset-0 pointer-events-none">
+          <svg className="absolute top-0 left-0 w-full h-full" viewBox="0 0 375 88" preserveAspectRatio="xMidYMid slice">
+            <ellipse cx="52" cy="30" rx="68" ry="23" fill="white" opacity="0.28"/>
+            <ellipse cx="86" cy="24" rx="46" ry="17" fill="white" opacity="0.22"/>
+            <ellipse cx="30" cy="40" rx="38" ry="15" fill="white" opacity="0.20"/>
+            <ellipse cx="312" cy="52" rx="55" ry="19" fill="white" opacity="0.23"/>
+            <ellipse cx="348" cy="45" rx="37" ry="14" fill="white" opacity="0.18"/>
+            <ellipse cx="288" cy="60" rx="32" ry="12" fill="white" opacity="0.15"/>
           </svg>
-        </Link>
+        </div>
+        {/* Cloud layer 2 — drifts left, different rhythm */}
+        <div className="cloud-drift-2 absolute inset-0 pointer-events-none">
+          <svg className="absolute top-0 left-0 w-full h-full" viewBox="0 0 375 88" preserveAspectRatio="xMidYMid slice">
+            <ellipse cx="200" cy="22" rx="72" ry="20" fill="white" opacity="0.20"/>
+            <ellipse cx="238" cy="16" rx="48" ry="15" fill="white" opacity="0.16"/>
+            <ellipse cx="172" cy="30" rx="42" ry="15" fill="white" opacity="0.15"/>
+            <ellipse cx="120" cy="64" rx="44" ry="16" fill="white" opacity="0.15"/>
+            <ellipse cx="158" cy="57" rx="36" ry="13" fill="white" opacity="0.12"/>
+          </svg>
+        </div>
+
+        {/* Header content */}
+        <div className="relative px-4 py-3.5 flex items-center justify-between">
+          <div>
+            <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.72)', letterSpacing: '0.13em', textTransform: 'uppercase', fontWeight: 600 }}>
+              ยินดีต้อนรับสู่
+            </div>
+            <h1 style={{ fontSize: '21px', fontWeight: 800, letterSpacing: '-0.3px', lineHeight: 1.2, textShadow: '0 1px 10px rgba(20,70,180,0.25)' }}>
+              PloiBib
+            </h1>
+          </div>
+          <Link href="/profile" className="active:scale-90 transition-transform" style={{
+            width: '38px', height: '38px', borderRadius: '13px',
+            background: 'rgba(255,255,255,0.22)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255,255,255,0.4)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+            </svg>
+          </Link>
+        </div>
+
+        {/* Bottom fade — blends into dark space hero below */}
+        <div className="absolute bottom-0 left-0 right-0 h-10 pointer-events-none" style={{
+          background: 'linear-gradient(to bottom, transparent, rgba(4,12,50,0.45))',
+        }} />
       </div>
 
       <div className="p-4 space-y-5 pb-4">
 
-        {/* Hero Banner — Sky theme */}
-        <div className="relative overflow-hidden rounded-3xl text-white" style={{ background: 'linear-gradient(135deg, #60C8F5 0%, #3A9FE8 30%, #2272CC 65%, #1A4FAA 100%)' }}>
-          {/* Sky atmosphere layers */}
-          <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse at 70% 0%, rgba(255,255,255,0.18) 0%, transparent 60%)' }} />
-          <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse at 20% 100%, rgba(30,80,180,0.4) 0%, transparent 55%)' }} />
-
-          {/* Clouds */}
-          <svg className="absolute top-3 left-0 w-full opacity-20 pointer-events-none" viewBox="0 0 360 60" fill="none">
-            <ellipse cx="60" cy="22" rx="50" ry="16" fill="white"/>
-            <ellipse cx="90" cy="18" rx="35" ry="13" fill="white"/>
-            <ellipse cx="40" cy="26" rx="30" ry="12" fill="white"/>
-            <ellipse cx="260" cy="30" rx="45" ry="15" fill="white"/>
-            <ellipse cx="290" cy="26" rx="32" ry="12" fill="white"/>
-            <ellipse cx="240" cy="34" rx="28" ry="11" fill="white"/>
+        {/* ── Space Hero Banner ────────────────────────────────────────────── */}
+        <div
+          className="relative overflow-hidden text-white"
+          style={{
+            borderRadius: '22px',
+            background: 'linear-gradient(140deg, #06091E 0%, #0C1640 42%, #130828 76%, #060C28 100%)',
+            boxShadow: '0 0 0 1px rgba(100,150,255,0.13), 0 20px 50px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)',
+            minHeight: '158px',
+          }}
+        >
+          {/* Stars field */}
+          <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 360 158" preserveAspectRatio="xMidYMid slice">
+            <circle cx="10" cy="12" r="0.9" fill="white" opacity="0.85"/>
+            <circle cx="33" cy="24" r="0.55" fill="white" opacity="0.65"/>
+            <circle cx="60" cy="9" r="1.1" fill="white" opacity="0.75"/>
+            <circle cx="85" cy="20" r="0.6" fill="white" opacity="0.55"/>
+            <circle cx="112" cy="6" r="0.85" fill="white" opacity="0.80"/>
+            <circle cx="138" cy="26" r="0.55" fill="white" opacity="0.62"/>
+            <circle cx="165" cy="13" r="0.75" fill="white" opacity="0.90"/>
+            <circle cx="192" cy="22" r="0.5" fill="white" opacity="0.50"/>
+            <circle cx="16" cy="48" r="0.65" fill="white" opacity="0.55"/>
+            <circle cx="48" cy="58" r="0.85" fill="white" opacity="0.70"/>
+            <circle cx="76" cy="40" r="0.55" fill="white" opacity="0.60"/>
+            <circle cx="104" cy="50" r="0.7" fill="white" opacity="0.58"/>
+            <circle cx="128" cy="37" r="1.0" fill="white" opacity="0.55"/>
+            <circle cx="153" cy="54" r="0.55" fill="white" opacity="0.52"/>
+            <circle cx="178" cy="40" r="0.8" fill="white" opacity="0.62"/>
+            <circle cx="20" cy="82" r="0.55" fill="white" opacity="0.50"/>
+            <circle cx="46" cy="90" r="0.75" fill="white" opacity="0.60"/>
+            <circle cx="72" cy="74" r="0.55" fill="white" opacity="0.58"/>
+            <circle cx="98" cy="84" r="0.65" fill="white" opacity="0.52"/>
+            <circle cx="126" cy="70" r="0.85" fill="white" opacity="0.65"/>
+            <circle cx="150" cy="80" r="0.55" fill="white" opacity="0.52"/>
+            <circle cx="25" cy="118" r="0.65" fill="white" opacity="0.42"/>
+            <circle cx="55" cy="110" r="0.55" fill="white" opacity="0.50"/>
+            <circle cx="82" cy="128" r="0.75" fill="white" opacity="0.45"/>
+            <circle cx="108" cy="112" r="0.55" fill="white" opacity="0.42"/>
+            <circle cx="136" cy="132" r="0.65" fill="white" opacity="0.50"/>
+            <circle cx="160" cy="120" r="0.85" fill="white" opacity="0.42"/>
+            {/* Bright accent stars */}
+            <circle cx="75" cy="15" r="1.4" fill="white" opacity="0.92"/>
+            <circle cx="143" cy="62" r="1.1" fill="white" opacity="0.82"/>
+            <circle cx="30" cy="135" r="1.0" fill="white" opacity="0.72"/>
+            {/* Sparkle cross */}
+            <g opacity="0.75" transform="translate(42 142)">
+              <line x1="0" y1="-3.5" x2="0" y2="3.5" stroke="white" strokeWidth="0.6"/>
+              <line x1="-3.5" y1="0" x2="3.5" y2="0" stroke="white" strokeWidth="0.6"/>
+            </g>
+            <g opacity="0.55" transform="translate(168 30)">
+              <line x1="0" y1="-2.5" x2="0" y2="2.5" stroke="white" strokeWidth="0.5"/>
+              <line x1="-2.5" y1="0" x2="2.5" y2="0" stroke="white" strokeWidth="0.5"/>
+            </g>
           </svg>
 
-          {/* Globe + Runner SVG — right side */}
-          <div className="absolute right-0 bottom-0 pointer-events-none select-none">
-            <svg width="155" height="155" viewBox="0 0 155 155" fill="none" xmlns="http://www.w3.org/2000/svg">
+          {/* Nebula glows */}
+          <div className="absolute inset-0 pointer-events-none" style={{
+            background: [
+              'radial-gradient(ellipse at 42% 75%, rgba(120,55,220,0.20) 0%, transparent 50%)',
+              'radial-gradient(ellipse at 12% 28%, rgba(38,80,220,0.16) 0%, transparent 48%)',
+              'radial-gradient(ellipse at 78% 25%, rgba(28,115,255,0.10) 0%, transparent 42%)',
+            ].join(', '),
+          }} />
+
+          {/* Card inner edge highlight */}
+          <div className="absolute inset-0 pointer-events-none rounded-[22px]" style={{
+            background: 'linear-gradient(145deg, rgba(255,255,255,0.07) 0%, transparent 40%)',
+          }} />
+
+          {/* Planet + Runner SVG — right side, overflows slightly */}
+          <div className="absolute right-0 top-0 bottom-0 pointer-events-none select-none" style={{ width: '175px' }}>
+            <svg width="175" height="158" viewBox="0 0 175 158" fill="none" xmlns="http://www.w3.org/2000/svg">
               <defs>
-                <radialGradient id="globeGrad" cx="38%" cy="32%" r="62%">
-                  <stop offset="0%" stopColor="#7DD3FC"/>
-                  <stop offset="45%" stopColor="#2563EB"/>
-                  <stop offset="100%" stopColor="#1E3A8A"/>
+                <radialGradient id="earthG" cx="33%" cy="28%" r="70%">
+                  <stop offset="0%" stopColor="#93C5FD"/>
+                  <stop offset="26%" stopColor="#3B82F6"/>
+                  <stop offset="56%" stopColor="#1D4ED8"/>
+                  <stop offset="100%" stopColor="#04102A"/>
                 </radialGradient>
-                <clipPath id="gc">
-                  <circle cx="95" cy="100" r="50"/>
+                <radialGradient id="glowRingG" cx="50%" cy="50%" r="50%">
+                  <stop offset="52%" stopColor="rgba(59,130,246,0)"/>
+                  <stop offset="76%" stopColor="rgba(99,160,255,0.22)"/>
+                  <stop offset="90%" stopColor="rgba(59,130,246,0.32)"/>
+                  <stop offset="100%" stopColor="rgba(30,100,255,0)"/>
+                </radialGradient>
+                <clipPath id="pclip">
+                  <circle cx="114" cy="84" r="50"/>
                 </clipPath>
+                <filter id="pblur" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="6"/>
+                </filter>
               </defs>
 
-              {/* Globe shadow */}
-              <ellipse cx="95" cy="152" rx="38" ry="8" fill="rgba(0,0,50,0.25)"/>
+              {/* Translucent glassmorphism bubble */}
+              <circle cx="114" cy="82" r="75" fill="rgba(30,60,180,0.04)" stroke="rgba(120,170,255,0.09)" strokeWidth="1"/>
+              <circle cx="114" cy="82" r="66" fill="rgba(20,50,160,0.03)"/>
+              {/* Bubble inner highlight */}
+              <ellipse cx="96" cy="50" rx="28" ry="16" fill="rgba(255,255,255,0.04)" transform="rotate(-20 96 50)"/>
 
-              {/* Globe */}
-              <circle cx="95" cy="100" r="50" fill="url(#globeGrad)"/>
+              {/* Planet glow (blurred backdrop) */}
+              <circle cx="114" cy="84" r="54" fill="rgba(59,130,246,0.25)" filter="url(#pblur)"/>
+              {/* Planet outer glow ring */}
+              <circle cx="114" cy="84" r="58" fill="url(#glowRingG)"/>
+              {/* Secondary aura */}
+              <circle cx="114" cy="84" r="62" fill="none" stroke="rgba(99,160,255,0.12)" strokeWidth="1.5"/>
 
-              {/* Globe grid lines */}
-              <g clipPath="url(#gc)" stroke="white" strokeWidth="0.7" opacity="0.3" fill="none">
-                {/* Latitude */}
-                <line x1="45" y1="100" x2="145" y2="100"/>
-                <ellipse cx="95" cy="100" rx="50" ry="18"/>
-                <ellipse cx="95" cy="100" rx="50" ry="36"/>
-                {/* Longitude */}
-                <line x1="95" y1="50" x2="95" y2="150"/>
-                <ellipse cx="95" cy="100" rx="20" ry="50"/>
-                <ellipse cx="95" cy="100" rx="38" ry="50"/>
+              {/* Planet body */}
+              <circle cx="114" cy="84" r="50" fill="url(#earthG)"/>
+
+              {/* Continent shapes (land masses) */}
+              <g clipPath="url(#pclip)" opacity="0.62">
+                <ellipse cx="100" cy="71" rx="14" ry="9" fill="rgba(16,185,129,0.52)" transform="rotate(-22 100 71)"/>
+                <ellipse cx="120" cy="61" rx="10" ry="6.5" fill="rgba(16,185,129,0.48)" transform="rotate(14 120 61)"/>
+                <ellipse cx="132" cy="90" rx="12" ry="7.5" fill="rgba(16,185,129,0.44)" transform="rotate(-9 132 90)"/>
+                <ellipse cx="104" cy="105" rx="9" ry="5.5" fill="rgba(16,185,129,0.40)" transform="rotate(28 104 105)"/>
+                <ellipse cx="122" cy="80" rx="6" ry="4" fill="rgba(16,185,129,0.38)" transform="rotate(-4 122 80)"/>
               </g>
 
-              {/* Globe highlight */}
-              <ellipse cx="75" cy="76" rx="15" ry="10" fill="white" opacity="0.15" transform="rotate(-25 75 76)"/>
+              {/* Atmosphere — bright top-right highlight */}
+              <ellipse cx="98" cy="66" rx="20" ry="14" fill="rgba(255,255,255,0.16)" transform="rotate(-32 98 66)" clipPath="url(#pclip)"/>
+              <ellipse cx="94" cy="62" rx="11" ry="7" fill="rgba(255,255,255,0.12)" transform="rotate(-32 94 62)" clipPath="url(#pclip)"/>
 
-              {/* Runner — orange/yellow, dynamic running pose */}
-              {/* Head */}
-              <circle cx="90" cy="28" r="9" fill="#FCD34D"/>
-              {/* Hair/cap hint */}
-              <path d="M83 23 Q90 17 97 23" stroke="#F59E0B" strokeWidth="2" fill="none"/>
+              {/* Terminator (dark side, left half) */}
+              <circle cx="96" cy="84" r="50" fill="rgba(0,0,20,0.30)" clipPath="url(#pclip)"/>
 
-              {/* Torso (leaning forward) */}
-              <path d="M90 37 C87 48 83 56 79 65" stroke="#F97316" strokeWidth="6.5" strokeLinecap="round"/>
+              {/* Atmosphere edge glow */}
+              <circle cx="114" cy="84" r="50" fill="none" stroke="rgba(130,190,255,0.38)" strokeWidth="2.5" clipPath="url(#pclip)"/>
 
-              {/* Left arm (swinging back) */}
-              <path d="M87 44 C80 39 74 37 68 38" stroke="#FB923C" strokeWidth="4" strokeLinecap="round"/>
-              {/* Left forearm */}
-              <path d="M68 38 C64 34 61 31 60 28" stroke="#FB923C" strokeWidth="3.5" strokeLinecap="round"/>
+              {/* Orbit arc — subtle dashed path around the planet */}
+              <ellipse cx="114" cy="84" r="60" ry="56" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1" strokeDasharray="4 6"/>
 
-              {/* Right arm (swinging forward) */}
-              <path d="M89 47 C96 42 103 40 109 42" stroke="#FCD34D" strokeWidth="4" strokeLinecap="round"/>
-              {/* Right forearm */}
-              <path d="M109 42 C113 46 115 50 114 53" stroke="#FCD34D" strokeWidth="3.5" strokeLinecap="round"/>
+              {/* Runner motion trail (behind runner, toward 9 o'clock arc) */}
+              <circle cx="74" cy="66" r="2.8" fill="rgba(252,211,77,0.38)"/>
+              <circle cx="82" cy="73" r="2.1" fill="rgba(252,211,77,0.24)"/>
+              <circle cx="90" cy="80" r="1.5" fill="rgba(252,211,77,0.13)"/>
 
-              {/* Left leg (stride forward) */}
-              <path d="M81 63 C76 74 73 83 74 93" stroke="#F97316" strokeWidth="5.5" strokeLinecap="round"/>
-              {/* Left foot */}
-              <path d="M74 93 C72 99 67 102 62 100" stroke="#F97316" strokeWidth="5" strokeLinecap="round"/>
+              {/* Runner at 10 o'clock position on planet surface */}
+              {/* Planet center (114,84), 10 o'clock dir (-0.866,-0.5), radius 56 → position (65,56) */}
+              {/* Running CCW toward 12 o'clock: tilt runner 30° CW so head faces upper-right */}
+              <g transform="translate(65, 56) rotate(30)">
+                {/* Head */}
+                <circle cx="0" cy="-11" r="5.5" fill="#FCD34D"/>
+                {/* Cap arc */}
+                <path d="M-4 -14 Q0 -18 4 -14" stroke="#F59E0B" strokeWidth="1.5" fill="none"/>
+                {/* Torso (leaning forward) */}
+                <path d="M0 -6 L-1 8" stroke="#F97316" strokeWidth="3.5" strokeLinecap="round"/>
+                {/* Right arm — forward/up (toward direction of motion) */}
+                <path d="M-0.5 -1 L7 -9" stroke="#FCD34D" strokeWidth="2.5" strokeLinecap="round"/>
+                <path d="M7 -9 L10 -13" stroke="#FCD34D" strokeWidth="2" strokeLinecap="round"/>
+                {/* Left arm — swinging back */}
+                <path d="M-0.5 -1 L-8 3" stroke="#FB923C" strokeWidth="2.5" strokeLinecap="round"/>
+                <path d="M-8 3 L-11 0" stroke="#FB923C" strokeWidth="2" strokeLinecap="round"/>
+                {/* Right leg — stride forward */}
+                <path d="M-1 8 L-7 18" stroke="#F97316" strokeWidth="3" strokeLinecap="round"/>
+                <path d="M-7 18 L-11 21" stroke="#F97316" strokeWidth="2.5" strokeLinecap="round"/>
+                {/* Left leg — stride back */}
+                <path d="M-1 8 L6 16" stroke="#FDBA74" strokeWidth="3" strokeLinecap="round"/>
+                <path d="M6 16 L10 19" stroke="#FDBA74" strokeWidth="2.5" strokeLinecap="round"/>
+              </g>
 
-              {/* Right leg (stride back/up) */}
-              <path d="M81 63 C86 74 90 83 90 93" stroke="#FDBA74" strokeWidth="5.5" strokeLinecap="round"/>
-              {/* Right foot */}
-              <path d="M90 93 C92 99 98 101 103 98" stroke="#FDBA74" strokeWidth="5" strokeLinecap="round"/>
-
-              {/* Bib */}
-              <rect x="79" y="46" width="14" height="11" rx="2" fill="white" opacity="0.92"/>
-              <text x="86" y="54.5" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#2563EB">BIB</text>
-
-              {/* Motion lines */}
-              <path d="M64 52 L54 52" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.55"/>
-              <path d="M62 61 L50 61" stroke="white" strokeWidth="2" strokeLinecap="round" opacity="0.4"/>
-              <path d="M63 70 L53 70" stroke="white" strokeWidth="1.5" strokeLinecap="round" opacity="0.25"/>
-
-              {/* Stars/sparkles */}
-              <circle cx="118" cy="28" r="2" fill="white" opacity="0.7"/>
-              <circle cx="108" cy="18" r="1.5" fill="white" opacity="0.5"/>
-              <circle cx="125" cy="42" r="1.5" fill="white" opacity="0.5"/>
-              <circle cx="50" cy="52" r="1.5" fill="white" opacity="0.4"/>
+              {/* Runner aura glow */}
+              <circle cx="65" cy="47" r="14" fill="rgba(252,211,77,0.10)"/>
             </svg>
           </div>
 
-          {/* Text content */}
-          <div className="relative px-5 pt-5 pb-5">
-            <div className="text-[11px] font-semibold tracking-widest uppercase mb-1" style={{ color: 'rgba(255,255,255,0.75)' }}>Marketplace</div>
-            <h2 className="text-[24px] font-extrabold leading-tight mb-1 drop-shadow-sm">ตลาดนักวิ่ง</h2>
-            <p className="text-[12px] leading-relaxed max-w-[52%]" style={{ color: 'rgba(255,255,255,0.85)' }}>
-              บิบ โรงแรม อุปกรณ์ รองเท้า<br/>ซื้อขายอย่างปลอดภัย
+          {/* Text + CTA (left side) */}
+          <div className="relative px-5 pt-5 pb-5" style={{ maxWidth: '54%' }}>
+            <div style={{ fontSize: '10px', color: 'rgba(160,190,255,0.72)', letterSpacing: '0.16em', textTransform: 'uppercase', fontWeight: 600, marginBottom: '5px' }}>
+              Marketplace
+            </div>
+            <h2 style={{ fontSize: '24px', fontWeight: 800, lineHeight: 1.15, marginBottom: '5px', textShadow: '0 2px 16px rgba(0,0,50,0.6)' }}>
+              ตลาดนักวิ่ง
+            </h2>
+            <p style={{ fontSize: '11.5px', color: 'rgba(170,200,255,0.78)', lineHeight: 1.55, marginBottom: '18px' }}>
+              ซื้อ ขาย อุปกรณ์ รองเท้า<br/>อย่างปลอดภัย
             </p>
 
-            <div className="flex gap-2.5 mt-4">
-              <Link href="/create"
-                className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl font-bold text-[13px] shadow-lg active:scale-95 transition"
-                style={{ background: 'rgba(255,255,255,0.2)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.35)', color: 'white' }}>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+            {/* CTA Buttons */}
+            <div className="flex gap-2.5">
+              {/* Primary: white button, blue text */}
+              <Link href="/create" className="active:scale-95 transition-transform" style={{
+                display: 'flex', alignItems: 'center', gap: '5px',
+                padding: '9px 16px', borderRadius: '50px',
+                background: 'white', color: '#1D4ED8',
+                fontSize: '13px', fontWeight: 700,
+                boxShadow: '0 4px 18px rgba(255,255,255,0.18), 0 2px 6px rgba(0,0,0,0.20)',
+                letterSpacing: '-0.1px',
+              }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
+                  <path d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
                 </svg>
                 ลงขาย
               </Link>
-              <Link href="/search"
-                className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl font-bold text-[13px] shadow-lg active:scale-95 transition"
-                style={{ background: 'rgba(255,255,255,0.95)', color: '#1D4ED8' }}>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+              {/* Secondary: blue gradient button */}
+              <Link href="/search" className="active:scale-95 transition-transform" style={{
+                display: 'flex', alignItems: 'center', gap: '5px',
+                padding: '9px 16px', borderRadius: '50px',
+                background: 'linear-gradient(135deg, #60A5FA 0%, #3B82F6 45%, #2563EB 100%)',
+                color: 'white',
+                fontSize: '13px', fontWeight: 700,
+                boxShadow: '0 4px 18px rgba(37,99,235,0.55), 0 2px 6px rgba(0,0,0,0.20)',
+                letterSpacing: '-0.1px',
+              }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
+                  <path d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
                 </svg>
                 เข้าตลาด
               </Link>
