@@ -32,7 +32,9 @@ export default function DesktopHeader() {
         {/* Logo */}
         <Link href="/" className="shrink-0 flex flex-col leading-none mr-1">
           <span className="text-[9px] text-blue-200 font-medium tracking-widest uppercase">ยินดีต้อนรับสู่</span>
-          <span className="text-[20px] font-extrabold text-white tracking-tight">PloiBib</span>
+          <span className="text-[20px] font-extrabold tracking-tight">
+            <span className="text-white">Ploi</span><span style={{ color: '#FFB800' }}>Bib</span>
+          </span>
         </Link>
 
         {/* Nav links */}
