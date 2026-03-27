@@ -143,7 +143,7 @@ export default function BottomNav() {
   if (isChat) return null
 
   return (
-    <>
+    <div className="md:hidden">
       {/* Page content spacer */}
       <div className="h-[86px]" />
 
@@ -268,6 +268,6 @@ export default function BottomNav() {
           </svg>
         </Link>
       </div>
-    </>
+    </div>
   )
 }

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import BottomNav from '@/components/BottomNav'
+import DesktopHeader from '@/components/DesktopHeader'
 
 export const metadata: Metadata = {
   title: 'PloiBib | ปล่อยบิบ',
@@ -23,8 +24,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
       </head>
       <body className="bg-gray-100 antialiased font-[Prompt,system-ui,-apple-system,sans-serif]">
-        <div className="flex justify-center min-h-screen">
-          <div className="w-full max-w-md bg-gray-50 min-h-screen relative shadow-2xl shadow-gray-300/50">
+        {/* Desktop header — hidden on mobile */}
+        <DesktopHeader />
+
+        {/* Page wrapper */}
+        <div className="flex justify-center min-h-screen md:block md:min-h-0">
+          <div className="w-full max-w-md md:max-w-4xl bg-gray-50 min-h-screen relative shadow-2xl shadow-gray-300/50 md:shadow-none md:mx-auto">
             {children}
             <BottomNav />
           </div>
