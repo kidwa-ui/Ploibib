@@ -145,7 +145,7 @@ export default function BottomNav() {
   return (
     <div className="md:hidden">
       {/* Page content spacer */}
-      <div className="h-[86px]" />
+      <div className="h-[68px]" />
 
       {/* ── Floating Nav Bar ──────────────────────────────────────────────── */}
       <div
@@ -153,7 +153,7 @@ export default function BottomNav() {
         style={{ filter: 'drop-shadow(0 -2px 20px rgba(0,0,0,0.06))' }}
       >
         <div
-          className="relative px-1 pt-2 pb-5 flex items-center"
+          className="relative px-1 pt-1.5 pb-3 flex items-center"
           style={{
             background: 'rgba(255,255,255,0.93)',
             backdropFilter: 'blur(24px) saturate(200%)',
@@ -187,7 +187,7 @@ export default function BottomNav() {
       {/* ── Floating Action Button (FAB) ──────────────────────────────────── */}
       <div
         className="fixed left-1/2 -translate-x-1/2 z-50"
-        style={{ bottom: '40px' }}
+        style={{ bottom: '26px' }}
       >
         {/* Soft ambient halo (always visible, breathes) */}
         <div

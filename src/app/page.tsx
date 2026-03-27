@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-server'
-import EventSearchBar from '@/components/EventSearchBar'
+import MobileHeader from '@/components/MobileHeader'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 60
@@ -55,23 +55,7 @@ export default async function HomePage() {
   return (
     <div>
       {/* Mobile Header — hidden on desktop */}
-      <div className="md:hidden sticky top-0 z-20 bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-600/20">
-        <div className="px-4 py-3 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] text-blue-200 font-medium tracking-widest uppercase">ยินดีต้อนรับสู่</div>
-            <h1 className="text-[19px] font-extrabold tracking-tight leading-tight">PloiBib</h1>
-          </div>
-          <Link href="/profile" className="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition active:scale-95">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-            </svg>
-          </Link>
-        </div>
-        {/* Search bar */}
-        <div className="px-4 pb-3">
-          <EventSearchBar variant="mobile" />
-        </div>
-      </div>
+      <MobileHeader />
 
       <div className="p-4 space-y-5 pb-4">
 
@@ -310,7 +294,7 @@ export default async function HomePage() {
         {trendingEvents.length > 0 && (
           <div>
             <div className="flex justify-between items-center mb-3">
-              <h2 className="font-bold text-gray-800 text-[15px]">งานฮอตตอนนี้ 🔥</h2>
+              <h2 className="font-extrabold text-[19px]" style={{ color: '#0047ab' }}>งานฮอตตอนนี้ 🏃</h2>
               <Link href="/search" className="text-xs text-blue-600 font-semibold">ดูทั้งหมด →</Link>
             </div>
             <div className="space-y-2.5">
@@ -354,7 +338,7 @@ export default async function HomePage() {
         <div>
           <div className="flex justify-between items-center mb-3">
             <div>
-              <h2 className="font-bold text-gray-800 text-[15px]">งานไฟลนก้น 🏃</h2>
+              <h2 className="font-extrabold text-[19px]" style={{ color: '#b80000' }}>งานไฟลนก้น 🔥</h2>
               <p className="text-[11px] text-gray-400 mt-0.5">งานที่จะมาถึงใน 7 วันนี้</p>
             </div>
             <Link href="/search" className="text-xs text-blue-600 font-semibold">งานทั้งหมด →</Link>
