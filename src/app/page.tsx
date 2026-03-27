@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-server'
+import EventSearchBar from '@/components/EventSearchBar'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 60
@@ -53,17 +54,23 @@ export default async function HomePage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="sticky top-0 z-20 bg-gradient-to-r from-blue-600 to-blue-500 text-white px-4 py-3.5 flex items-center justify-between shadow-lg shadow-blue-600/20">
-        <div>
-          <div className="text-[11px] text-blue-200 font-medium tracking-widest uppercase">ยินดีต้อนรับสู่</div>
-          <h1 className="text-[19px] font-extrabold tracking-tight leading-tight">PloiBib</h1>
+      {/* Mobile Header — hidden on desktop */}
+      <div className="md:hidden sticky top-0 z-20 bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-600/20">
+        <div className="px-4 py-3 flex items-center justify-between">
+          <div>
+            <div className="text-[11px] text-blue-200 font-medium tracking-widest uppercase">ยินดีต้อนรับสู่</div>
+            <h1 className="text-[19px] font-extrabold tracking-tight leading-tight">PloiBib</h1>
+          </div>
+          <Link href="/profile" className="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition active:scale-95">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+            </svg>
+          </Link>
         </div>
-        <Link href="/profile" className="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition active:scale-95">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-          </svg>
-        </Link>
+        {/* Search bar */}
+        <div className="px-4 pb-3">
+          <EventSearchBar variant="mobile" />
+        </div>
       </div>
 
       <div className="p-4 space-y-5 pb-4">
@@ -237,34 +244,34 @@ export default async function HomePage() {
           </div>
           <div className="grid grid-cols-6 gap-1">
             {[
-              { label: 'ใกล้ฉัน', href: '/search?nearby=true', bg: 'bg-cyan-50', iconColor: 'text-cyan-600', icon: (
+              { label: 'ใกล้ฉัน', href: '/search?nearby=true', icon: (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
                 </svg>
               )},
-              { label: 'บิบถนน', href: '/search?cat=bib_road', bg: 'bg-blue-50', iconColor: 'text-blue-600', icon: (
+              { label: 'บิบถนน', href: '/search?cat=bib_road', icon: (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.59 14.37a6 6 0 01-5.84 7.38v-4.8m5.84-2.58a14.98 14.98 0 006.16-12.12A14.98 14.98 0 009.631 8.41m5.96 5.96a14.926 14.926 0 01-5.841 2.58m-.119-8.54a6 6 0 00-7.381 5.84h4.8m2.581-5.84a14.927 14.927 0 00-2.58 5.84m2.699 2.7c-.103.021-.207.041-.311.06a15.09 15.09 0 01-2.448-2.448 14.9 14.9 0 01.06-.312m-2.24 2.39a4.493 4.493 0 00-1.757 4.306 4.493 4.493 0 004.306-1.758M16.5 9a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
                 </svg>
               )},
-              { label: 'บิบเทรล', href: '/search?cat=bib_trail', bg: 'bg-emerald-50', iconColor: 'text-emerald-600', icon: (
+              { label: 'บิบเทรล', href: '/search?cat=bib_trail', icon: (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l4.5 9L12 7.5l4.5 4.5L21 3M3 21h18M3 15l4.5-3L12 15l4.5-3L21 15" />
                 </svg>
               )},
-              { label: 'โรงแรม', href: '/search?cat=hotel', bg: 'bg-purple-50', iconColor: 'text-purple-600', icon: (
+              { label: 'โรงแรม', href: '/search?cat=hotel', icon: (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008z" />
                 </svg>
               )},
-              { label: 'อุปกรณ์', href: '/search?cat=gear', bg: 'bg-orange-50', iconColor: 'text-orange-500', icon: (
+              { label: 'อุปกรณ์', href: '/search?cat=gear', icon: (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 6h.008v.008H6V6z" />
                 </svg>
               )},
-              { label: 'รองเท้า', href: '/search?cat=shoes', bg: 'bg-rose-50', iconColor: 'text-rose-500', icon: (
+              { label: 'รองเท้า', href: '/search?cat=shoes', icon: (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M2 17l2-2.5c1-1.25 2.5-2 4-2h3l2-3c.5-.75 1.5-1.5 2.5-1.5h1c1.5 0 3 .75 3.5 2L22 14c.5 1 .5 2-.5 3H2z" />
                 </svg>
@@ -272,10 +279,10 @@ export default async function HomePage() {
             ].map(c => (
               <Link key={c.href} href={c.href}
                 className="flex flex-col items-center gap-1.5 py-2 group">
-                <div className={`w-11 h-11 rounded-2xl ${c.bg} flex items-center justify-center ${c.iconColor} group-hover:scale-110 transition-transform`}>
+                <div className="w-11 h-11 rounded-full bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center text-gray-500 group-hover:text-gray-800 transition-all">
                   {c.icon}
                 </div>
-                <span className="text-[10px] font-medium text-gray-500 group-hover:text-gray-800 transition-colors text-center leading-tight">{c.label}</span>
+                <span className="text-[10px] font-medium text-gray-500 group-hover:text-gray-700 transition-colors text-center leading-tight">{c.label}</span>
               </Link>
             ))}
           </div>
