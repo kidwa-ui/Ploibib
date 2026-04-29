@@ -245,7 +245,7 @@ export default function PublicProfilePage() {
                     {l.type === 'sell' && (
                       <Link href={`/create?event=${ev?.id || l.event_id}&distance=${l.distance}&type=buy`}
                         className="block w-full mt-3 py-2 text-center bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition">
-                        สนใจ — ตั้งรับบิบนี้
+                        สนใจซื้อบิบนี้ →
                       </Link>
                     )}
                   </div>

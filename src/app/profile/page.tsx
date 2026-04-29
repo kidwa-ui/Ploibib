@@ -39,6 +39,9 @@ export default function ProfilePage() {
   const [myReviews, setMyReviews] = useState<any[]>([])
   const [showAllReviews, setShowAllReviews] = useState(false)
 
+  // Pending offers badge
+  const [pendingCount, setPendingCount] = useState(0)
+
   // Listing management
   const [editListing, setEditListing] = useState<any>(null)
   const [editPrice, setEditPrice] = useState('')
@@ -84,6 +87,26 @@ export default function ProfilePage() {
 
   useEffect(() => {
     getPushPermissionState().then(setPushState)
+  }, [])
+
+  useEffect(() => {
+    async function checkPending() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const [pendingRes, acceptedRes] = await Promise.all([
+        supabase.from('offers').select('*', { count: 'exact', head: true })
+          .or(`seller_id.eq.${user.id},buyer_id.eq.${user.id}`).eq('status', 'pending'),
+        supabase.from('offers').select('buyer_id, seller_id, buyer_confirmed, seller_confirmed')
+          .or(`seller_id.eq.${user.id},buyer_id.eq.${user.id}`).eq('status', 'accepted'),
+      ])
+      let count = pendingRes.count || 0
+      ;(acceptedRes.data || []).forEach((o: any) => {
+        const myConfirmed = o.seller_id === user.id ? o.seller_confirmed : o.buyer_confirmed
+        if (!myConfirmed) count++
+      })
+      setPendingCount(count)
+    }
+    checkPending()
   }, [])
 
   const openEditModal = (l: any) => {
@@ -412,7 +435,7 @@ export default function ProfilePage() {
 
         {/* Push Notification Status */}
         {isPushSupported() && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
+          <div id="notification-settings" className="bg-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-lg">{pushState === 'granted' ? '🔔' : '🔕'}</span>
               <div>
@@ -441,28 +464,35 @@ export default function ProfilePage() {
                 <div className="text-[11px] text-gray-400">ดูข้อเสนอที่รอดำเนินการ</div>
               </div>
             </div>
-            <span className="text-gray-300">→</span>
+            <div className="flex items-center gap-2">
+              {pendingCount > 0 && (
+                <span className="min-w-[20px] h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                  {pendingCount > 9 ? '9+' : pendingCount}
+                </span>
+              )}
+              <span className="text-gray-300">→</span>
+            </div>
           </Link>
-          <Link href="/search" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition border-b border-gray-50">
+          <Link href="/matches" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition border-b border-gray-50">
             <div className="flex items-center gap-3">
-              <span className="text-xl">🔎</span>
+              <span className="text-xl">📋</span>
               <div>
-                <div className="text-sm font-semibold text-gray-800">หาบิบ</div>
-                <div className="text-[11px] text-gray-400">ค้นหาบิบในงานวิ่งที่ต้องการ</div>
+                <div className="text-sm font-semibold text-gray-800">ประวัติดีลทั้งหมด</div>
+                <div className="text-[11px] text-gray-400">ดีลที่สำเร็จและยกเลิกทั้งหมด</div>
               </div>
             </div>
             <span className="text-gray-300">→</span>
           </Link>
-          <Link href="/create" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition">
+          <a href="#notification-settings" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition">
             <div className="flex items-center gap-3">
-              <span className="text-xl">📤</span>
+              <span className="text-xl">🔔</span>
               <div>
-                <div className="text-sm font-semibold text-gray-800">ลงประกาศใหม่</div>
-                <div className="text-[11px] text-gray-400">ขายหรือหาบิบ โรงแรม อุปกรณ์</div>
+                <div className="text-sm font-semibold text-gray-800">ตั้งค่าการแจ้งเตือน</div>
+                <div className="text-[11px] text-gray-400">เปิด/ปิดการแจ้งเตือนบนอุปกรณ์นี้</div>
               </div>
             </div>
             <span className="text-gray-300">→</span>
-          </Link>
+          </a>
         </div>
 
         {/* How reputation works */}
