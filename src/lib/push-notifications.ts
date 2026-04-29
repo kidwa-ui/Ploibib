@@ -27,6 +27,7 @@ export function isStandalone() {
 
 export async function getPushPermissionState(): Promise<'granted' | 'denied' | 'default' | 'unsupported'> {
   if (!isPushSupported()) return 'unsupported'
+  if (Notification.permission === 'denied') return 'denied'
   const reg = await navigator.serviceWorker.getRegistration()
   if (!reg) return 'default'
   const sub = await reg.pushManager.getSubscription()

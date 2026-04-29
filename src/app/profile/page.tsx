@@ -435,33 +435,45 @@ export default function ProfilePage() {
 
         {/* Push Notification Status */}
         {isPushSupported() && (
-          <div id="notification-settings" className="bg-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">{pushState === 'granted' ? '🔔' : '🔕'}</span>
-              <div>
-                <div className="text-sm font-semibold text-gray-800">แจ้งเตือน</div>
-                <div className="text-[10px] text-gray-400">
-                  {pushState === 'granted' ? 'เปิดอยู่' : pushState === 'denied' ? 'ถูกบล็อก — เปิดในตั้งค่าเบราว์เซอร์' : 'ปิดอยู่'}
+          <div id="notification-settings" className="bg-white rounded-2xl p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-lg">{pushState === 'granted' ? '🔔' : '🔕'}</span>
+                <div>
+                  <div className="text-sm font-semibold text-gray-800">แจ้งเตือน</div>
+                  <div className="text-[10px] text-gray-400">
+                    {pushState === 'granted' ? 'เปิดอยู่' : pushState === 'denied' ? 'ถูกบล็อก' : 'ปิดอยู่'}
+                  </div>
                 </div>
               </div>
+              {pushState !== 'denied' && (
+                <button onClick={handleTogglePush} disabled={pushLoading}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${pushState === 'granted' ? 'bg-gray-100 text-gray-500' : 'bg-blue-600 text-white'}`}>
+                  {pushLoading ? '...' : pushState === 'granted' ? 'ปิด' : 'เปิด'}
+                </button>
+              )}
             </div>
-            {pushState !== 'denied' && (
-              <button onClick={handleTogglePush} disabled={pushLoading}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${pushState === 'granted' ? 'bg-gray-100 text-gray-500' : 'bg-blue-600 text-white'}`}>
-                {pushLoading ? '...' : pushState === 'granted' ? 'ปิด' : 'เปิด'}
-              </button>
+            {pushState === 'denied' && (
+              <div className="bg-amber-50 rounded-xl p-3 text-xs text-amber-800 space-y-1.5">
+                <div className="font-semibold">วิธีเปิดการแจ้งเตือนใน Browser</div>
+                <div className="space-y-1 text-amber-700">
+                  <div><span className="font-medium">Chrome:</span> กดไอคอนรูปกุญแจ 🔒 ซ้ายมือของ URL → Notifications → Allow</div>
+                  <div><span className="font-medium">Firefox:</span> กดไอคอนรูปกุญแจ 🔒 → เพิ่มเติม → Permissions → Notifications → Allow</div>
+                  <div><span className="font-medium">Safari:</span> Safari → Settings → Websites → Notifications → ตั้งค่า Allow</div>
+                </div>
+              </div>
             )}
           </div>
         )}
 
         {/* Quick links */}
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-          <Link href="/matches" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition border-b border-gray-50">
+          <Link href="/matches" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition">
             <div className="flex items-center gap-3">
               <span className="text-xl">🤝</span>
               <div>
                 <div className="text-sm font-semibold text-gray-800">ข้อเสนอและการแมช</div>
-                <div className="text-[11px] text-gray-400">ดูข้อเสนอที่รอดำเนินการ</div>
+                <div className="text-[11px] text-gray-400">ดูข้อเสนอและประวัติดีลทั้งหมด</div>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -473,26 +485,6 @@ export default function ProfilePage() {
               <span className="text-gray-300">→</span>
             </div>
           </Link>
-          <Link href="/matches" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition border-b border-gray-50">
-            <div className="flex items-center gap-3">
-              <span className="text-xl">📋</span>
-              <div>
-                <div className="text-sm font-semibold text-gray-800">ประวัติดีลทั้งหมด</div>
-                <div className="text-[11px] text-gray-400">ดีลที่สำเร็จและยกเลิกทั้งหมด</div>
-              </div>
-            </div>
-            <span className="text-gray-300">→</span>
-          </Link>
-          <a href="#notification-settings" className="w-full px-4 py-3.5 text-left flex justify-between items-center hover:bg-gray-50 transition">
-            <div className="flex items-center gap-3">
-              <span className="text-xl">🔔</span>
-              <div>
-                <div className="text-sm font-semibold text-gray-800">ตั้งค่าการแจ้งเตือน</div>
-                <div className="text-[11px] text-gray-400">เปิด/ปิดการแจ้งเตือนบนอุปกรณ์นี้</div>
-              </div>
-            </div>
-            <span className="text-gray-300">→</span>
-          </a>
         </div>
 
         {/* How reputation works */}
