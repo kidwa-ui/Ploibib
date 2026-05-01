@@ -153,7 +153,7 @@ export default function BottomNav() {
         style={{ filter: 'drop-shadow(0 -2px 20px rgba(0,0,0,0.06))' }}
       >
         <div
-          className="relative px-1 pt-1.5 pb-3 flex items-center"
+          className="relative px-1 pt-1 pb-[12px] flex items-center"
           style={{
             background: 'rgba(255,255,255,0.93)',
             backdropFilter: 'blur(24px) saturate(200%)',
@@ -172,7 +172,7 @@ export default function BottomNav() {
           </TabItem>
 
           {/* Center gap — reserved for FAB */}
-          <div className="flex-shrink-0 w-[68px]" />
+          <div className="flex-shrink-0 w-[60px]" />
 
           {/* Right 2 tabs */}
           <TabItem href="/matches" label="แจ้งเตือน" active={pathname.startsWith('/matches')} badge={pendingCount}>
@@ -187,13 +187,13 @@ export default function BottomNav() {
       {/* ── Floating Action Button (FAB) ──────────────────────────────────── */}
       <div
         className="fixed left-1/2 -translate-x-1/2 z-50"
-        style={{ bottom: '26px' }}
+        style={{ bottom: '20px' }}
       >
         {/* Soft ambient halo (always visible, breathes) */}
         <div
           className="fab-halo absolute rounded-full pointer-events-none"
           style={{
-            inset: '-10px',
+            inset: '-9px',
             background: 'radial-gradient(circle, rgba(59,130,246,0.28) 0%, rgba(37,99,235,0.12) 50%, transparent 72%)',
           }}
         />
@@ -203,7 +203,7 @@ export default function BottomNav() {
           <div
             className="fab-glow-ring absolute rounded-full pointer-events-none"
             style={{
-              inset: '-4px',
+              inset: '-3px',
               background: 'rgba(99,155,255,0.35)',
             }}
           />
@@ -213,7 +213,7 @@ export default function BottomNav() {
         <div
           className="absolute rounded-full"
           style={{
-            inset: '-4px',
+            inset: '-3px',
             background: 'white',
             boxShadow: '0 0 0 1px rgba(0,0,0,0.03)',
           }}
@@ -224,8 +224,8 @@ export default function BottomNav() {
           href="/create"
           className="relative flex items-center justify-center rounded-full overflow-hidden select-none"
           style={{
-            width: '64px',
-            height: '64px',
+            width: '56px',
+            height: '56px',
             background: isCreateActive
               ? 'linear-gradient(145deg, #1D4ED8 0%, #1E40AF 100%)'
               : 'linear-gradient(145deg, #60A5FA 0%, #3B82F6 30%, #2563EB 65%, #1D4ED8 100%)',
