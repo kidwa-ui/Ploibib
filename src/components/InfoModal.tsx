@@ -14,7 +14,7 @@ const TITLES: Record<Section, string> = {
 
 export default function InfoModal({ section, onClose }: { section: Section; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={TITLES[section]}>
+    <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label={TITLES[section]}>
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-[fadeIn_0.2s_ease-out]"
         onClick={onClose}
@@ -35,7 +35,7 @@ export default function InfoModal({ section, onClose }: { section: Section; onCl
             </button>
           </div>
 
-          <div className="overflow-y-auto p-4 space-y-4">
+          <div className="overflow-y-auto p-4 pb-24 md:pb-4 space-y-4">
             {section === 'about'      && <AboutContent />}
             {section === 'posting'    && <PostingContent />}
             {section === 'membership' && <MembershipContent />}
