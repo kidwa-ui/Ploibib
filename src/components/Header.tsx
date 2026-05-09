@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { ReactNode } from 'react'
+import HamburgerMenu from './HamburgerMenu'
 
 export default function Header({ title, showBack, right }: { title: string; showBack?: boolean; right?: ReactNode }) {
   const router = useRouter()
@@ -19,6 +20,7 @@ export default function Header({ title, showBack, right }: { title: string; show
       )}
       <h1 className="text-[17px] font-bold flex-1 tracking-tight">{title}</h1>
       {right}
+      <HamburgerMenu />
     </div>
   )
 }
