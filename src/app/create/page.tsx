@@ -455,7 +455,13 @@ function CreateListingPage() {
       .from('listings').insert(insertData).select('id').single()
 
     setLoading(false)
-    if (insertError) { setError(insertError.message); return }
+    if (insertError) {
+      const msg = insertError.message.includes('rate_limit_exceeded')
+        ? 'ลงได้สูงสุด 3 ประกาศต่อวัน'
+        : insertError.message
+      setError(msg)
+      return
+    }
 
     // Auto-match hidden price listings
     if (newListing?.id && priceMode === 'hidden') {
