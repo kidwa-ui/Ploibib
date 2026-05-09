@@ -2,10 +2,24 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import BottomNav from '@/components/BottomNav'
 import DesktopHeader from '@/components/DesktopHeader'
+import PWARegister from '@/components/PWARegister'
 
 export const metadata: Metadata = {
   title: 'PloiBib | ปล่อยบิบ',
   description: 'ตลาดนักวิ่ง — บิบ โรงแรม อุปกรณ์ รองเท้า ซื้อขายอย่างปลอดภัย',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'PloiBib',
+  },
+  icons: {
+    icon: [
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: { url: '/icon-192.png', sizes: '192x192' },
+  },
 }
 
 export const viewport: Viewport = {
@@ -24,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
       </head>
       <body className="bg-gray-100 antialiased font-[Prompt,system-ui,-apple-system,sans-serif]">
+        <PWARegister />
         {/* Desktop header — hidden on mobile */}
         <DesktopHeader />
 
