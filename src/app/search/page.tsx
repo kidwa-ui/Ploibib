@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useSearchParams } from 'next/navigation'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
@@ -431,7 +432,7 @@ function ListingCards({ listings }: { listings: any[] }) {
           <div key={l.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-all">
             <div className="flex items-start gap-3">
               {l.bib_image_url ? (
-                <img src={l.bib_image_url} alt="" className="w-16 h-16 rounded-xl object-cover shrink-0" />
+                <Image src={l.bib_image_url} alt="" width={64} height={64} loading="lazy" sizes="64px" className="w-16 h-16 rounded-xl object-cover shrink-0" />
               ) : (
                 <div className="w-16 h-16 rounded-xl flex items-center justify-center text-2xl shrink-0"
                   style={{ backgroundColor: catDef.colorHex + '15' }}>

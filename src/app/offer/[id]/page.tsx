@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
+import Image from 'next/image'
 import { createClient } from '@/lib/supabase-client'
 import Header from '@/components/Header'
 import { sendNotification } from '@/lib/push-notifications'
@@ -310,7 +311,7 @@ export default function OfferPage() {
         <div className="bg-white rounded-2xl p-4 shadow-sm">
           <div className="flex gap-3 items-start">
             {listing.bib_image_url && (
-              <img src={listing.bib_image_url} alt="" className="w-20 h-20 rounded-xl object-cover" />
+              <Image src={listing.bib_image_url} alt="" width={80} height={80} loading="lazy" sizes="80px" className="w-20 h-20 rounded-xl object-cover" />
             )}
             <div className="flex-1">
               <h3 className="font-bold text-gray-800">{ev?.name} • {listing.distance}</h3>
