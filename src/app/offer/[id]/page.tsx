@@ -101,7 +101,9 @@ export default function OfferPage() {
     })
 
     if (err) {
-      setError(err.message.includes('unique') ? 'คุณยื่นข้อเสนอไปแล้ว' : err.message)
+      setError(err.message.includes('unique') ? 'คุณยื่นข้อเสนอไปแล้ว'
+        : err.message.includes('rate_limit_exceeded') ? 'ยื่นข้อเสนอได้สูงสุด 10 ครั้งต่อวัน'
+        : err.message)
       setSubmitting(false)
       return
     }
@@ -111,25 +113,35 @@ export default function OfferPage() {
     setSubmitting(false)
   }
 
-  const handleHiddenPriceCalculate = () => {
+  const handleHiddenPriceCalculate = async () => {
     const buyerMax = parseInt(buyerMaxPrice)
     if (!buyerMax || buyerMax <= 0) { setError('กรุณากรอกราคา'); return }
 
     setPhase('calculating')
     setError('')
 
-    // Simulate calculation delay for cool effect
+    // Matching happens server-side — the seller's min price never reaches
+    // the browser. Keep the animation running at least 3s for effect.
+    const started = Date.now()
+    const { data, error: rpcError } = await supabase.rpc('check_hidden_price_match', {
+      listing_id_param: listing.id,
+      my_price: buyerMax,
+    })
+    const wait = Math.max(0, 3000 - (Date.now() - started))
+
     setTimeout(() => {
-      const sellerMin = listing.min_price || listing.asking_price
-      
-      if (buyerMax < sellerMin) {
+      if (rpcError) {
+        setPhase('input')
+        setError('เกิดข้อผิดพลาด กรุณาลองใหม่')
+        return
+      }
+      if (!data?.matched) {
         setPhase('no_match')
       } else {
-        const midPrice = Math.round((sellerMin + buyerMax) / 2)
-        setCalculatedPrice(midPrice)
+        setCalculatedPrice(data.mid_price)
         setPhase('result')
       }
-    }, 3000)
+    }, wait)
   }
 
   const handleHiddenPriceConfirm = async () => {
@@ -146,7 +158,9 @@ export default function OfferPage() {
     })
 
     if (err) {
-      setError(err.message.includes('unique') ? 'คุณยื่นข้อเสนอไปแล้ว' : err.message)
+      setError(err.message.includes('unique') ? 'คุณยื่นข้อเสนอไปแล้ว'
+        : err.message.includes('rate_limit_exceeded') ? 'ยื่นข้อเสนอได้สูงสุด 10 ครั้งต่อวัน'
+        : err.message)
       setSubmitting(false)
       return
     }

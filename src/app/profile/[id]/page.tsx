@@ -21,7 +21,8 @@ export default function PublicProfilePage() {
   useEffect(() => {
     async function load() {
       const [pRes, sRes, lRes, rRes] = await Promise.all([
-        supabase.from('users').select('*').eq('id', userId).single(),
+        // email/phone columns are no longer readable via the API (v12)
+        supabase.from('users').select('id, display_name, avatar_url, created_at').eq('id', userId).single(),
         supabase.from('user_stats').select('*').eq('user_id', userId).single(),
         supabase.from('listings')
           .select('*, events ( name, event_date, province )')

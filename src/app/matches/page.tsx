@@ -28,6 +28,10 @@ export default function NotificationsPage() {
   const [submittingReview, setSubmittingReview] = useState(false)
   const [myReviews, setMyReviews] = useState<Set<string>>(new Set())
 
+  // Counterparty contact info — fetched per-offer via RPC (email/phone are
+  // no longer readable from the users table directly)
+  const [contacts, setContacts] = useState<Record<string, { email?: string; phone?: string }>>({})
+
   // Delivery modal
   const [deliveryOffer, setDeliveryOffer] = useState<any>(null)
   const [deliveryMethod, setDeliveryMethod] = useState<'meetup' | 'shipping'>('meetup')
@@ -48,11 +52,11 @@ export default function NotificationsPage() {
 
     const [asSellerRes, asBuyerRes, listRes, reviewRes] = await Promise.all([
       supabase.from('offers')
-        .select('*, listings ( id, type, distance, category, events ( name, event_date, province ) ), counterparty:buyer_id ( display_name, avatar_url, email, phone )')
+        .select('*, listings ( id, type, distance, category, events ( name, event_date, province ) ), counterparty:buyer_id ( display_name, avatar_url )')
         .eq('seller_id', user.id)
         .order('created_at', { ascending: false }),
       supabase.from('offers')
-        .select('*, listings ( id, type, distance, category, events ( name, event_date, province ) ), counterparty:seller_id ( display_name, avatar_url, email, phone )')
+        .select('*, listings ( id, type, distance, category, events ( name, event_date, province ) ), counterparty:seller_id ( display_name, avatar_url )')
         .eq('buyer_id', user.id)
         .order('created_at', { ascending: false }),
       supabase.from('listings')
@@ -179,6 +183,39 @@ export default function NotificationsPage() {
       alert('เกิดข้อผิดพลาดในการยืนยัน กรุณาลองใหม่')
     }
 
+    setProcessing(null)
+  }
+
+  const loadContact = async (offerId: string) => {
+    if (contacts[offerId]) return
+    const { data } = await supabase.rpc('get_counterparty_contact', { offer_id_param: offerId })
+    const c = Array.isArray(data) ? data[0] : data
+    if (c) setContacts(prev => ({ ...prev, [offerId]: c }))
+  }
+
+  const handleCancelPending = async (offerId: string) => {
+    if (!confirm('ถอนข้อเสนอนี้?')) return
+    setProcessing(offerId)
+    const { error } = await supabase.from('offers')
+      .update({ status: 'cancelled' })
+      .eq('id', offerId)
+      .eq('status', 'pending')
+    if (error) alert('ดำเนินการไม่สำเร็จ: ' + error.message)
+    await reload()
+    setProcessing(null)
+  }
+
+  const handleCancelDeal = async (offer: any) => {
+    if (!confirm('ยกเลิกดีลที่ตกลงกันแล้ว?\n\nการยกเลิกจะหัก Trust Score ของคุณ −15 คะแนน และประกาศจะกลับเข้าตลาดอีกครั้ง')) return
+    setProcessing(offer.id)
+    const { error } = await supabase.rpc('cancel_accepted_offer', { offer_id_param: offer.id })
+    if (error) {
+      alert('ยกเลิกไม่สำเร็จ: ' + error.message)
+    } else {
+      const otherId = offer._role === 'seller' ? offer.buyer_id : offer.seller_id
+      sendNotification(otherId, 'PloiBib', '❌ อีกฝ่ายยกเลิกดีล', '/matches')
+    }
+    await reload()
     setProcessing(null)
   }
 
@@ -309,7 +346,11 @@ export default function NotificationsPage() {
             <div key={offer.id}
               className={`bg-white rounded-2xl shadow-sm border overflow-hidden transition-all cursor-pointer
                 ${active ? 'border-blue-200' : 'border-gray-50'}`}
-              onClick={() => setExpandedId(isExpanded ? null : offer.id)}>
+              onClick={() => {
+                const willExpand = !isExpanded
+                setExpandedId(willExpand ? offer.id : null)
+                if (willExpand && offer.status === 'accepted' && !bothConfirmed) loadContact(offer.id)
+              }}>
 
               <div className="p-4">
                 <div className="flex items-start gap-3">
@@ -369,6 +410,17 @@ export default function NotificationsPage() {
                   </Link>
                 </div>
 
+                {/* Withdraw button for my own pending offer */}
+                {offer.status === 'pending' && !offer._isIncoming && (
+                  <div className="mt-3 ml-5" onClick={e => e.stopPropagation()}>
+                    <button onClick={() => handleCancelPending(offer.id)}
+                      disabled={processing === offer.id}
+                      className="w-full py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-400 hover:text-red-500 hover:border-red-200 transition disabled:opacity-50">
+                      {processing === offer.id ? '...' : 'ถอนข้อเสนอ ✗'}
+                    </button>
+                  </div>
+                )}
+
                 {/* Inline action for pending incoming */}
                 {offer.status === 'pending' && offer._isIncoming && (
                   <div className="flex gap-2 mt-3 ml-5" onClick={e => e.stopPropagation()}>
@@ -424,17 +476,20 @@ export default function NotificationsPage() {
                     <>
                       <div className="bg-emerald-50 rounded-xl p-3 text-sm text-emerald-700 space-y-1.5">
                         <div className="font-semibold text-center">ติดต่อ{offer._role === 'buyer' ? 'ผู้ขาย' : 'ผู้ซื้อ'}</div>
-                        {counterparty?.email && (
+                        {contacts[offer.id]?.email && (
                           <div className="flex items-center gap-2 text-xs">
                             <span>📧</span>
-                            <a href={`mailto:${counterparty.email}`} className="underline">{counterparty.email}</a>
+                            <a href={`mailto:${contacts[offer.id].email}`} className="underline">{contacts[offer.id].email}</a>
                           </div>
                         )}
-                        {counterparty?.phone && (
+                        {contacts[offer.id]?.phone && (
                           <div className="flex items-center gap-2 text-xs">
                             <span>📞</span>
-                            <a href={`tel:${counterparty.phone}`} className="underline">{counterparty.phone}</a>
+                            <a href={`tel:${contacts[offer.id].phone}`} className="underline">{contacts[offer.id].phone}</a>
                           </div>
+                        )}
+                        {!contacts[offer.id] && (
+                          <div className="text-xs text-center text-emerald-400">กำลังโหลดข้อมูลติดต่อ...</div>
                         )}
                       </div>
 
@@ -516,6 +571,12 @@ export default function NotificationsPage() {
                           disabled={processing === offer.id}
                           className="w-full py-2 text-xs text-red-400 hover:text-red-600">
                           ⚠️ รายงานอีกฝ่ายไม่มาตามนัด
+                        </button>
+
+                        <button onClick={() => handleCancelDeal(offer)}
+                          disabled={processing === offer.id}
+                          className="w-full py-2 text-xs text-gray-400 hover:text-red-500">
+                          ❌ ยกเลิกดีลนี้ (−15 คะแนน)
                         </button>
                       </div>
                     </>

@@ -424,8 +424,6 @@ function CreateListingPage() {
       listing_mode: category === 'gear' ? listingMode : 'sell',
       price_mode: priceMode,
       asking_price: askingPriceNum,
-      min_price: priceMode === 'hidden' && type === 'sell' && minPriceNum ? minPriceNum : null,
-      max_price: type === 'buy' && priceMode === 'hidden' && minPriceNum ? minPriceNum : null,
       meetup_location: meetup || null,
       note: note || null,
       bib_image_url: bibImageUrl,
@@ -476,6 +474,16 @@ function CreateListingPage() {
         : insertError.message
       setError(msg)
       return
+    }
+
+    // Hidden-mode prices live in listing_private (owner-only RLS) so other
+    // users can't read them via the API. Must be saved BEFORE auto-match runs.
+    if (newListing?.id && priceMode === 'hidden' && minPriceNum) {
+      await supabase.from('listing_private').upsert({
+        listing_id: newListing.id,
+        min_price: type === 'sell' ? minPriceNum : null,
+        max_price: type === 'buy' ? minPriceNum : null,
+      })
     }
 
     // Auto-match hidden price listings

@@ -125,10 +125,20 @@ NEXT_PUBLIC_VAPID_PUBLIC_KEY=<for-push-notifications>
 
 ### Database Setup
 
-รัน SQL migration files ใน Supabase Dashboard ตามลำดับ:
+รัน SQL migration files ใน Supabase Dashboard **ตามลำดับเลขเวอร์ชัน** (ระวัง: เรียงชื่อไฟล์ตามตัวอักษรจะได้ลำดับผิด เพราะ v10 มาก่อน v3):
 
 ```
-supabase-migration*.sql
+supabase-migration.sql        (v1-v2)
+supabase-migration-v3.sql
+supabase-migration-v4.sql
+supabase-migration-v5.sql
+supabase-migration-v6-fix-status-check.sql
+supabase-migration-v7.sql
+supabase-migration-v8.sql
+supabase-migration-v9.sql
+supabase-migration-v10.sql
+supabase-migration-v11.sql
+supabase-migration-v12.sql
 ```
 
 ### Run Development Server
@@ -163,3 +173,5 @@ npm start
 | `reviews`            | รีวิวและคะแนน                            |
 | `user_stats`         | สถิติผู้ใช้ (ดีลสำเร็จ, ยกเลิก)           |
 | `push_subscriptions` | ข้อมูล Push Notification                 |
+| `listing_private`    | ราคาซ่อน min/max (อ่านได้เฉพาะเจ้าของ)    |
+| `event_subscriptions`| Bib Alert ติดตามงานวิ่ง                   |
