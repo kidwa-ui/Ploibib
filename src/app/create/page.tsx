@@ -310,6 +310,18 @@ function CreateListingPage() {
       }
     }
 
+    // Price must be a positive number (type="number" still allows 0 / negatives)
+    const askingPriceNum = parseInt(askingPrice)
+    const minPriceNum = minPrice ? parseInt(minPrice) : null
+    if (isNaN(askingPriceNum) || askingPriceNum <= 0) {
+      setError('กรุณากรอกราคาเป็นตัวเลขมากกว่า 0')
+      return
+    }
+    if (priceMode === 'hidden' && minPriceNum !== null && minPriceNum <= 0) {
+      setError('กรุณากรอกราคาเป็นตัวเลขมากกว่า 0')
+      return
+    }
+
     setLoading(true)
     setError('')
 
@@ -319,6 +331,8 @@ function CreateListingPage() {
     // Check for duplicate bib number (if provided)
     if ((category === 'bib_road' || category === 'bib_trail') && type === 'sell' && bibNumber.trim()) {
       const finalDist = distance === 'อื่นๆ' ? customDistance : distance
+      // .single() errors (→ null data) when duplicates already exist, which
+      // would let the check pass — limit(1)+maybeSingle is safe either way
       const { data: existingBib } = await supabase
         .from('listings')
         .select('id')
@@ -326,7 +340,8 @@ function CreateListingPage() {
         .eq('distance', finalDist)
         .eq('bib_number', bibNumber.trim())
         .eq('status', 'waiting')
-        .single()
+        .limit(1)
+        .maybeSingle()
       if (existingBib) {
         setError(`เลขบิบ ${bibNumber.trim()} ถูกลงในงาน ${finalDist} แล้ว กรุณาตรวจสอบ`)
         setLoading(false)
@@ -408,9 +423,9 @@ function CreateListingPage() {
       type,
       listing_mode: category === 'gear' ? listingMode : 'sell',
       price_mode: priceMode,
-      asking_price: parseInt(askingPrice),
-      min_price: priceMode === 'hidden' && type === 'sell' && minPrice ? parseInt(minPrice) : null,
-      max_price: type === 'buy' && priceMode === 'hidden' && minPrice ? parseInt(minPrice) : null,
+      asking_price: askingPriceNum,
+      min_price: priceMode === 'hidden' && type === 'sell' && minPriceNum ? minPriceNum : null,
+      max_price: type === 'buy' && priceMode === 'hidden' && minPriceNum ? minPriceNum : null,
       meetup_location: meetup || null,
       note: note || null,
       bib_image_url: bibImageUrl,
@@ -468,21 +483,13 @@ function CreateListingPage() {
       Promise.resolve(supabase.rpc('auto_match_listing', { new_listing_id: newListing.id })).catch(() => {})
     }
 
-    // Notify event subscribers (fire-and-forget)
+    // Notify event subscribers (fire-and-forget) — server builds the message
+    // from the listing row, so we only need to send the id
     if (newListing?.id && selectedEvent && (category === 'bib_road' || category === 'bib_trail')) {
-      const finalDist = distance === 'อื่นๆ' ? customDistance : distance
       fetch('/api/notify-event-subscribers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          eventId: selectedEvent.id,
-          eventName: selectedEvent.name,
-          distance: finalDist,
-          type,
-          price: askingPrice,
-          priceMode,
-          posterUserId: user.id,
-        }),
+        body: JSON.stringify({ listingId: newListing.id }),
       }).catch(() => {})
     }
 

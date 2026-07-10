@@ -1,5 +1,6 @@
 import webpush from 'web-push'
 import { createClient } from '@/lib/supabase-server'
+import { createClient as createAdminClient } from '@supabase/supabase-js'
 
 let vapidInitialized = false
 
@@ -12,42 +13,68 @@ function initVapid() {
   vapidInitialized = true
 }
 
+function getAdminSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !serviceKey) return null
+  return createAdminClient(url, serviceKey)
+}
+
 export async function POST(req: Request) {
   initVapid()
+  if (!vapidInitialized) return Response.json({ ok: true, sent: 0 })
 
-  const { eventId, eventName, distance, type, price, priceMode, posterUserId } = await req.json()
-  if (!eventId) return Response.json({ error: 'Missing eventId' }, { status: 400 })
+  const { listingId } = await req.json()
+  if (!listingId) return Response.json({ error: 'Missing listingId' }, { status: 400 })
 
+  // Caller must be logged in and must own the listing — the notification
+  // content is built from the listing row so callers can't spoof it.
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
-  // Get all subscribers for this event except the person who just posted
-  const query = supabase
+  const { data: listing } = await supabase
+    .from('listings')
+    .select('id, user_id, event_id, type, distance, price_mode, asking_price, status, events ( name )')
+    .eq('id', listingId)
+    .maybeSingle()
+
+  if (!listing || listing.user_id !== user.id) {
+    return Response.json({ error: 'Forbidden' }, { status: 403 })
+  }
+  if (!listing.event_id || listing.status !== 'waiting') {
+    return Response.json({ ok: true, sent: 0 })
+  }
+
+  // Subscription rows of other users are RLS-protected → read via service role
+  const adminSupabase = getAdminSupabase()
+  const db = adminSupabase || supabase
+
+  const { data: subs } = await db
     .from('event_subscriptions')
     .select('user_id')
-    .eq('event_id', eventId)
+    .eq('event_id', listing.event_id)
+    .neq('user_id', user.id)
 
-  if (posterUserId) query.neq('user_id', posterUserId)
-
-  const { data: subs } = await query
   if (!subs || subs.length === 0) return Response.json({ ok: true, sent: 0 })
 
   const userIds = subs.map((s: any) => s.user_id)
 
-  // Get push subscriptions for those users
-  const { data: pushSubs } = await supabase
+  const { data: pushSubs } = await db
     .from('push_subscriptions')
     .select('user_id, subscription')
     .in('user_id', userIds)
 
   if (!pushSubs || pushSubs.length === 0) return Response.json({ ok: true, sent: 0 })
 
-  if (!vapidInitialized) return Response.json({ ok: true, sent: 0 })
-
-  const isSell = type === 'sell'
+  const eventName = (listing.events as any)?.name || 'งานวิ่ง'
+  const isSell = listing.type === 'sell'
   const title = isSell ? '🔥 บิบใหม่!' : '🔍 มีคนหาบิบ!'
-  const priceText = priceMode === 'hidden' ? 'ราคาซ่อน' : `฿${Number(price).toLocaleString()}`
-  const body = `${eventName}${distance ? ` ${distance}` : ''} — ${priceText}`
-  const url = `/event/${eventId}`
+  const priceText = listing.price_mode === 'hidden'
+    ? 'ราคาซ่อน'
+    : `฿${Number(listing.asking_price).toLocaleString()}`
+  const body = `${eventName}${listing.distance ? ` ${listing.distance}` : ''} — ${priceText}`
+  const url = `/event/${listing.event_id}`
 
   let sent = 0
   await Promise.all(
@@ -60,7 +87,7 @@ export async function POST(req: Request) {
         sent++
       } catch (err: any) {
         if (err.statusCode === 410) {
-          await supabase.from('push_subscriptions').delete().eq('user_id', user_id)
+          await db.from('push_subscriptions').delete().eq('user_id', user_id)
         }
       }
     })

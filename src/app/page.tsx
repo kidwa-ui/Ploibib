@@ -26,7 +26,7 @@ export default async function HomePage() {
   const { count: completedDealsCount } = await supabase
     .from('offers')
     .select('*', { count: 'exact', head: true })
-    .eq('status', 'accepted')
+    .in('status', ['accepted', 'completed'])
 
   const { data: listingCounts } = await supabase
     .from('listings')

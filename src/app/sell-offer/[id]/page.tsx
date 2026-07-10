@@ -22,7 +22,7 @@ export default function SellOfferPage() {
 
   // For hidden price: seller enters their min price
   const [sellerMinPrice, setSellerMinPrice] = useState('')
-  const [phase, setPhase] = useState<'input' | 'calculating' | 'result' | 'no_match' | 'confirmed' | 'already' | 'own_listing'>('input')
+  const [phase, setPhase] = useState<'input' | 'calculating' | 'result' | 'no_match' | 'confirmed' | 'already' | 'own_listing' | 'unavailable'>('input')
   const [calculatedPrice, setCalculatedPrice] = useState(0)
   const [displayPrice, setDisplayPrice] = useState(0)
   const [message, setMessage] = useState('')
@@ -45,6 +45,9 @@ export default function SellOfferPage() {
 
     // Can't make offer on your own listing
     if (data.user_id === user.id) { setPhase('own_listing'); setListing(data); setLoading(false); return }
+
+    // Listing must still be open
+    if (data.status !== 'waiting') { setPhase('unavailable'); setListing(data); setLoading(false); return }
 
     // Check if already offered
     const { data: existing } = await supabase
@@ -164,6 +167,20 @@ export default function SellOfferPage() {
         <div className="text-5xl mb-4">🤔</div>
         <h2 className="text-xl font-bold text-gray-800 mb-2">นี่คือประกาศของคุณ</h2>
         <p className="text-gray-400 text-sm text-center">คุณไม่สามารถเสนอขายให้ตัวเองได้</p>
+      </div>
+    </div>
+  )
+
+  // ========== LISTING NOT AVAILABLE ==========
+  if (phase === 'unavailable') return (
+    <div className="pb-24"><Header title="เสนอขาย" showBack />
+      <div className="p-4 flex flex-col items-center justify-center min-h-[60vh]">
+        <div className="text-5xl mb-4">😢</div>
+        <h2 className="text-xl font-bold text-gray-800 mb-2">ประกาศนี้ไม่พร้อมรับข้อเสนอ</h2>
+        <p className="text-gray-400 text-sm text-center mb-6">ประกาศอาจถูกจับคู่แล้วหรือหมดอายุ</p>
+        <button onClick={() => router.push('/search')} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-semibold text-sm">
+          หาประกาศอื่น
+        </button>
       </div>
     </div>
   )

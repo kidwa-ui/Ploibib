@@ -118,10 +118,18 @@ export default function NotificationsPage() {
 
   const handleOffer = async (offerId: string, action: 'accepted' | 'rejected') => {
     setProcessing(offerId)
-    await supabase.from('offers').update({
+    // .eq('status','pending') guards against double-accepting a stale card
+    const { error } = await supabase.from('offers').update({
       status: action,
       seller_response_at: new Date().toISOString(),
-    }).eq('id', offerId)
+    }).eq('id', offerId).eq('status', 'pending')
+
+    if (error) {
+      alert('ดำเนินการไม่สำเร็จ: ' + error.message)
+      await reload()
+      setProcessing(null)
+      return
+    }
 
     if (action === 'accepted') {
       const offer = items.find(o => o.id === offerId)
