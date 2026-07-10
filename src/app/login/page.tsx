@@ -17,7 +17,9 @@ export default function LoginWrapper() {
 function LoginPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirect = searchParams.get('redirect') || '/'
+  // Only allow same-site paths — a full URL here would be an open redirect
+  const rawRedirect = searchParams.get('redirect') || '/'
+  const redirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
 
   const [tab, setTab] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('')
@@ -50,6 +52,11 @@ function LoginPage() {
     if (!loginError) {
       setSuccess(true)
       setTimeout(() => { window.location.href = redirect }, 1000)
+    } else {
+      // Auto-login fails when "Confirm email" is enabled in Supabase —
+      // without this message the user is stuck on a silent screen
+      setError('สมัครสำเร็จแล้ว! กรุณากดยืนยันในอีเมลของคุณ แล้วกลับมาเข้าสู่ระบบอีกครั้ง')
+      setTab('login')
     }
     setLoading(false)
   }
