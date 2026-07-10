@@ -57,7 +57,8 @@ export default function ProfilePage() {
       if (!user) { setLoading(false); return }
       setUser(user)
       const [pRes, sRes, lRes, rRes] = await Promise.all([
-        supabase.from('users').select('*').eq('id', user.id).single(),
+        // email/phone columns are no longer readable via the API (v12)
+        supabase.from('users').select('id, display_name, avatar_url, created_at').eq('id', user.id).single(),
         supabase.from('user_stats').select('*').eq('user_id', user.id).single(),
         supabase.from('listings')
           .select('*, events(name, event_date, province)')
@@ -109,13 +110,22 @@ export default function ProfilePage() {
     checkPending()
   }, [])
 
-  const openEditModal = (l: any) => {
+  const openEditModal = async (l: any) => {
     setEditListing(l)
-    const priceField = l.price_mode === 'hidden'
-      ? (l.type === 'sell' ? l.min_price : l.max_price)
-      : l.asking_price
-    setEditPrice(priceField ? String(priceField) : '')
     setEditNote(l.note || '')
+    if (l.price_mode === 'hidden') {
+      // Secret prices live in listing_private (owner-only RLS)
+      setEditPrice('')
+      const { data } = await supabase
+        .from('listing_private')
+        .select('min_price, max_price')
+        .eq('listing_id', l.id)
+        .maybeSingle()
+      const v = l.type === 'sell' ? data?.min_price : data?.max_price
+      if (v) setEditPrice(String(v))
+    } else {
+      setEditPrice(l.asking_price ? String(l.asking_price) : '')
+    }
   }
 
   const handleSaveEdit = async () => {
@@ -123,16 +133,21 @@ export default function ProfilePage() {
     setEditSaving(true)
     const updateData: any = { note: editNote || null }
     const priceVal = parseInt(editPrice)
-    if (!isNaN(priceVal) && priceVal > 0) {
-      if (editListing.price_mode === 'open') {
-        updateData.asking_price = priceVal
-      } else if (editListing.type === 'sell') {
-        updateData.min_price = priceVal
-      } else {
-        updateData.max_price = priceVal
-      }
+    const validPrice = !isNaN(priceVal) && priceVal > 0
+
+    if (validPrice && editListing.price_mode === 'open') {
+      updateData.asking_price = priceVal
     }
     await supabase.from('listings').update(updateData).eq('id', editListing.id)
+
+    if (validPrice && editListing.price_mode === 'hidden') {
+      await supabase.from('listing_private').upsert({
+        listing_id: editListing.id,
+        min_price: editListing.type === 'sell' ? priceVal : null,
+        max_price: editListing.type === 'buy' ? priceVal : null,
+      })
+    }
+
     setMyListings(prev => prev.map(l => l.id === editListing.id ? { ...l, ...updateData } : l))
     setEditListing(null)
     setEditSaving(false)

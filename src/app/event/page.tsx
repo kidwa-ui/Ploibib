@@ -132,7 +132,9 @@ function EventOrderBook() {
         .eq('event_id', id)
         .eq('status', 'waiting')
         .order('created_at', { ascending: false }),
-      supabase.from('offers').select('listing_id').eq('status', 'pending'),
+      // offers are readable only by their parties (v12) — the order book
+      // reads the safe public projection instead
+      supabase.from('offer_market_info').select('listing_id').eq('status', 'pending'),
     ])
 
     if (evRes.data) setEvent(evRes.data)

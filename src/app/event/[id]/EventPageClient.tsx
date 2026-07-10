@@ -174,7 +174,9 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
         .select('*, users ( id, display_name, avatar_url )')
         .eq('event_id', eventId).eq('status', 'waiting')
         .order('created_at', { ascending: false }),
-      supabase.from('offers').select('listing_id').eq('status', 'pending'),
+      // offers are readable only by their parties (v12) — the order book
+      // reads the safe public projection instead
+      supabase.from('offer_market_info').select('listing_id').eq('status', 'pending'),
     ])
 
     if (evRes.data) setEvent(evRes.data)
@@ -226,7 +228,7 @@ export default function EventPageClient({ eventId }: { eventId: string }) {
 
       const ids = listingIds.map((l: any) => l.id)
       const { data: offersData } = await supabase
-        .from('offers')
+        .from('offer_market_info')
         .select('offer_price, updated_at')
         .eq('status', 'completed')
         .in('listing_id', ids)

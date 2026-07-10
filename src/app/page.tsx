@@ -24,7 +24,7 @@ export default async function HomePage() {
   const urgentEvents = (allEvents || []).filter((ev: any) => ev.event_date <= next7Days)
 
   const { count: completedDealsCount } = await supabase
-    .from('offers')
+    .from('offer_market_info')
     .select('*', { count: 'exact', head: true })
     .in('status', ['accepted', 'completed'])
 
