@@ -23,7 +23,7 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
 
   // Protect routes that need auth
-  const protectedRoutes = ['/create', '/matches', '/profile']
+  const protectedRoutes = ['/create', '/matches', '/profile', '/chat']
   const isProtected = protectedRoutes.some(r => request.nextUrl.pathname.startsWith(r))
   if (isProtected && !user) {
     const loginUrl = new URL('/login', request.url)

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import EventSearchBar from './EventSearchBar'
 import HamburgerMenu from './HamburgerMenu'
+import ChatButton from './ChatButton'
 
 export default function MobileHeader() {
   const [searchOpen, setSearchOpen] = useState(false)
@@ -37,6 +38,9 @@ export default function MobileHeader() {
               </svg>
             )}
           </button>
+
+          {/* Chat icon */}
+          <ChatButton />
 
           {/* Profile icon */}
           <Link href="/profile" className="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition active:scale-95">
