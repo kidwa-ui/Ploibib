@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
+import { sendNotification } from '@/lib/push-notifications'
 
 export default function ChatPage() {
   const params = useParams()
@@ -23,6 +24,7 @@ export default function ChatPage() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const loaded = useRef(false)
+  const lastMarkedRef = useRef<string | null>(null)
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -91,6 +93,21 @@ export default function ChatPage() {
     scrollToBottom()
   }, [messages])
 
+  // Mark chat as read — only when the newest message changes, so the
+  // 5-second poll doesn't write on every tick
+  useEffect(() => {
+    if (!user || loading) return
+    const latest = messages[messages.length - 1]
+    const latestKey = latest ? String(latest.id) : 'none'
+    if (lastMarkedRef.current === latestKey) return
+    lastMarkedRef.current = latestKey
+    supabase.from('chat_reads').upsert({
+      offer_id: offerId,
+      user_id: user.id,
+      last_read_at: new Date().toISOString(),
+    }).then(() => {})
+  }, [messages, user, loading])
+
   const sendMessage = async () => {
     if (!newMessage.trim() || !user || sending || chatExpired) return
     setSending(true)
@@ -123,6 +140,12 @@ export default function ChatPage() {
       setSendError(true)
       setSending(false)
       return
+    }
+
+    // Push-notify the counterparty (fire-and-forget)
+    if (offer) {
+      const otherId = offer.buyer_id === user.id ? offer.seller_id : offer.buyer_id
+      sendNotification(otherId, 'PloiBib', `💬 ${content.slice(0, 80)}`, `/chat/${offerId}`)
     }
 
     await fetchMessages()

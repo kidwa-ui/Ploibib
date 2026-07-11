@@ -23,10 +23,12 @@ export default async function HomePage() {
 
   const urgentEvents = (allEvents || []).filter((ev: any) => ev.event_date <= next7Days)
 
+  // "ดีลสำเร็จ" = both parties confirmed delivery — status 'completed' only.
+  // 'accepted' is still an in-progress deal and must not be counted.
   const { count: completedDealsCount } = await supabase
     .from('offer_market_info')
     .select('*', { count: 'exact', head: true })
-    .in('status', ['accepted', 'completed'])
+    .eq('status', 'completed')
 
   const { data: listingCounts } = await supabase
     .from('listings')
