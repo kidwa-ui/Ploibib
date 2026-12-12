@@ -1,6 +1,7 @@
 import webpush from 'web-push'
 import { createClient } from '@/lib/supabase-server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
+import { LISTING_DISPLAY_FIELDS, listingLabel } from '@/lib/categories'
 
 let vapidInitialized = false
 
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
 
   const { data: listing } = await supabase
     .from('listings')
-    .select('id, user_id, event_id, type, distance, price_mode, asking_price, status, events ( name )')
+    .select(`id, user_id, event_id, type, price_mode, asking_price, status, ${LISTING_DISPLAY_FIELDS}, events ( name )`)
     .eq('id', listingId)
     .maybeSingle()
 
@@ -67,13 +68,15 @@ export async function POST(req: Request) {
 
   if (!pushSubs || pushSubs.length === 0) return Response.json({ ok: true, sent: 0 })
 
-  const eventName = (listing.events as any)?.name || 'งานวิ่ง'
-  const isSell = listing.type === 'sell'
-  const title = isSell ? '🔥 บิบใหม่!' : '🔍 มีคนหาบิบ!'
-  const priceText = listing.price_mode === 'hidden'
+  const l: any = listing
+  const isSell = l.type === 'sell'
+  const NOUNS: Record<string, string> = { hotel: 'ห้องพัก', gear: 'อุปกรณ์วิ่ง', shoes: 'รองเท้าวิ่ง' }
+  const noun = NOUNS[l.category] || 'บิบ'
+  const title = isSell ? `🔥 ${noun}ใหม่!` : `🔍 มีคนหา${noun}!`
+  const priceText = l.price_mode === 'hidden'
     ? 'ราคาซ่อน'
-    : `฿${Number(listing.asking_price).toLocaleString()}`
-  const body = `${eventName}${listing.distance ? ` ${listing.distance}` : ''} — ${priceText}`
+    : `฿${Number(l.asking_price).toLocaleString()}`
+  const body = `${listingLabel(l)} — ${priceText}`
   const url = `/event/${listing.event_id}`
 
   let sent = 0

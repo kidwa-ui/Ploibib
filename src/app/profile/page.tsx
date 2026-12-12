@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase-client'
 import Header from '@/components/Header'
 import Link from 'next/link'
 import { isPushSupported, getPushPermissionState, subscribeToPush, unsubscribeFromPush } from '@/lib/push-notifications'
+import { LISTING_DISPLAY_FIELDS, listingTitle, listingSubtitle, listingLabel } from '@/lib/categories'
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -219,7 +220,7 @@ export default function ProfilePage() {
     setStatsLoading(true)
 
     let query = supabase.from('offers')
-      .select('*, listings ( id, type, distance, category, events ( name, event_date ) ), buyer:buyer_id ( display_name, avatar_url ), seller:seller_id ( display_name, avatar_url )')
+      .select(`*, listings ( id, type, ${LISTING_DISPLAY_FIELDS}, events ( name, event_date ) ), buyer:buyer_id ( display_name, avatar_url ), seller:seller_id ( display_name, avatar_url )`)
       .order('updated_at', { ascending: false })
 
     if (type === 'completed') {
@@ -423,8 +424,10 @@ export default function ProfilePage() {
                   <div key={l.id} className="p-3.5 flex items-center gap-3">
                     <div className={`w-2 h-2 rounded-full shrink-0 ${l.type === 'sell' ? 'bg-emerald-400' : 'bg-blue-400'}`} />
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold text-gray-800 truncate">{ev?.name || 'งานวิ่ง'}</div>
-                      <div className="text-xs text-gray-400">{l.distance} • {eventDate} • {l.type === 'sell' ? '📤 ขาย' : '🔍 หาซื้อ'}</div>
+                      <div className="text-sm font-semibold text-gray-800 truncate">{listingTitle(l)}</div>
+                      <div className="text-xs text-gray-400 truncate">
+                        {[listingSubtitle(l), eventDate, l.type === 'sell' ? '📤 ขาย' : '🔍 หาซื้อ'].filter(Boolean).join(' • ')}
+                      </div>
                     </div>
                     {l.price_mode === 'open' && l.asking_price && (
                       <div className="text-sm font-bold text-blue-600 shrink-0">฿{l.asking_price.toLocaleString()}</div>
@@ -608,8 +611,7 @@ export default function ProfilePage() {
               <h3 className="text-lg font-bold text-gray-800">แก้ไขประกาศ</h3>
             </div>
             <div className="bg-gray-50 rounded-xl px-3 py-2 text-xs text-gray-500">
-              {editListing.events?.name || 'งานวิ่ง'}
-              {editListing.distance ? ` • ${editListing.distance}` : ''}
+              {listingLabel(editListing)}
               {' • '}{editListing.type === 'sell' ? 'ขาย' : 'หาซื้อ'}
             </div>
             <div>
@@ -674,7 +676,6 @@ export default function ProfilePage() {
                 {statsOffers.map((offer: any) => {
                   const otherId = offer.buyer_id === user?.id ? offer.seller_id : offer.buyer_id
                   const other = offer.buyer_id === user?.id ? offer.seller : offer.buyer
-                  const ev = offer.listings?.events
                   const dateStr = new Date(offer.updated_at || offer.created_at).toLocaleDateString('th-TH', {
                     day: 'numeric', month: 'short', year: 'numeric',
                   })
@@ -693,7 +694,7 @@ export default function ProfilePage() {
                             {other?.display_name || 'ผู้ใช้'}
                           </Link>
                           <div className="text-xs text-gray-400">
-                            {ev?.name || offer.listings?.category || ''} {offer.listings?.distance && `• ${offer.listings.distance}`}
+                            {listingLabel(offer.listings)}
                           </div>
                           <div className="text-[10px] text-gray-300">{dateStr}</div>
                         </div>

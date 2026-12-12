@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
+import { listingLabel, listingIncludes } from '@/lib/categories'
 
 export default function PublicProfilePage() {
   const params = useParams()
@@ -217,38 +218,31 @@ export default function PublicProfilePage() {
             <h3 className="font-bold text-sm text-gray-800 mb-3">Active Listings ({listings.length})</h3>
             <div className="space-y-3">
               {listings.map((l: any) => {
-                const ev = l.events
-                const includes: string[] = []
-                if (l.includes_bib) includes.push(`บิบ${l.bib_gender ? ` (${l.bib_gender})` : ''}`)
-                if (l.includes_shirt) includes.push(`เสื้อ${l.shirt_size ? ` ${l.shirt_size}` : ''}`)
-                if (l.includes_finisher_shirt) includes.push(`Finisher${l.finisher_shirt_size ? ` ${l.finisher_shirt_size}` : ''}`)
-                if (l.includes_medal) includes.push('เหรียญ')
-                if (l.includes_other) includes.push(l.includes_other)
+                const includes = listingIncludes(l)
+                const isBibListing = !l.category || l.category === 'bib_road' || l.category === 'bib_trail'
 
                 return (
                   <div key={l.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-50">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h4 className="font-bold text-sm text-gray-800">{ev?.name} • {l.distance}</h4>
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-sm text-gray-800">{listingLabel(l)}</h4>
                         <div className="flex gap-1 mt-1 flex-wrap">
                           {includes.map(inc => <span key={inc} className="text-[10px] bg-gray-50 text-gray-500 px-1.5 py-0.5 rounded">{inc}</span>)}
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right shrink-0">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${l.type === 'sell' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>
-                          {l.type === 'sell' ? 'ปล่อยบิบ' : 'ตั้งรับ'}
+                          {isBibListing ? (l.type === 'sell' ? 'ปล่อยบิบ' : 'ตั้งรับ') : (l.type === 'sell' ? 'ขาย' : 'หาซื้อ')}
                         </span>
                         {l.price_mode === 'open' && (
                           <div className="text-lg font-extrabold text-blue-600 mt-1">฿{l.asking_price?.toLocaleString()}</div>
                         )}
                       </div>
                     </div>
-                    {l.type === 'sell' && (
-                      <Link href={`/create?event=${ev?.id || l.event_id}&distance=${l.distance}&type=buy`}
-                        className="block w-full mt-3 py-2 text-center bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition">
-                        สนใจซื้อบิบนี้ →
-                      </Link>
-                    )}
+                    <Link href={l.type === 'sell' ? `/offer/${l.id}` : `/sell-offer/${l.id}`}
+                      className="block w-full mt-3 py-2 text-center bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition">
+                      {l.type === 'sell' ? 'สนใจซื้อ →' : 'เสนอขายให้ →'}
+                    </Link>
                   </div>
                 )
               })}

@@ -6,7 +6,7 @@ import Image from 'next/image'
 import { useSearchParams } from 'next/navigation'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
-import { CATEGORIES, CATEGORY_KEYS, CategoryKey } from '@/lib/categories'
+import { CATEGORIES, CATEGORY_KEYS, CategoryKey, listingTitle, listingSubtitle } from '@/lib/categories'
 import dynamic from 'next/dynamic'
 
 const MarketplaceMap = dynamic(() => import('@/components/MarketplaceMap'), { ssr: false })
@@ -258,12 +258,16 @@ function SearchPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-semibold text-gray-800 truncate">
-                        {l.events?.name || l.gear_type || `${l.shoe_brand} ${l.shoe_model}` || catDef.label}
+                        {listingTitle(l) || catDef.label}
                       </div>
-                      <div className="text-xs text-gray-400">{l.distance} · {l.type === 'sell' ? 'ขาย' : 'หาซื้อ'}</div>
+                      <div className="text-xs text-gray-400 truncate">
+                        {[listingSubtitle(l), l.type === 'sell' ? 'ขาย' : 'หาซื้อ'].filter(Boolean).join(' · ')}
+                      </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-sm font-bold text-blue-600">฿{l.asking_price?.toLocaleString()}</div>
+                      <div className="text-sm font-bold text-blue-600">
+                        {l.price_mode === 'hidden' ? '🔒 ราคาซ่อน' : `฿${l.asking_price?.toLocaleString()}`}
+                      </div>
                       <div className="text-[10px] text-cyan-600 font-semibold">📍 {distText}</div>
                     </div>
                   </div>

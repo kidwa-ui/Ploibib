@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
 import { sendNotification } from '@/lib/push-notifications'
+import { listingTitle } from '@/lib/categories'
 
 export default function ChatPage() {
   const params = useParams()
@@ -168,7 +169,7 @@ export default function ChatPage() {
     </div>
   )
 
-  const eventName = offer.listings?.events?.name || 'งานวิ่ง'
+  const eventName = listingTitle(offer.listings) || 'ดีล'
 
   return (
     <div className="flex flex-col h-screen max-h-screen">

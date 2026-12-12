@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase-client'
 import Header from '@/components/Header'
 import Link from 'next/link'
 import { sendNotification } from '@/lib/push-notifications'
+import { listingLabel } from '@/lib/categories'
 
 export default function SellOfferPage() {
   const params = useParams()
@@ -102,7 +103,7 @@ export default function SellOfferPage() {
       setSubmitting(false)
       return
     }
-    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนสนใจขายบิบให้คุณ!', '/matches')
+    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนเสนอขายให้คุณ!', '/matches')
     setPhase('confirmed')
     setSubmitting(false)
   }
@@ -155,7 +156,7 @@ export default function SellOfferPage() {
       setSubmitting(false)
       return
     }
-    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนสนใจขายบิบให้คุณ!', '/matches')
+    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนเสนอขายให้คุณ!', '/matches')
     setPhase('confirmed')
     setSubmitting(false)
   }
@@ -296,7 +297,7 @@ export default function SellOfferPage() {
           <div className="text-xs text-emerald-200 mt-2">คำนวณจากราคาทั้งสองฝ่าย</div>
         </div>
         <div className="bg-gray-50 rounded-xl p-3 w-full mb-4">
-          <div className="text-sm font-semibold text-gray-700">{ev?.name} • {listing.distance}</div>
+          <div className="text-sm font-semibold text-gray-700">{listingLabel(listing)}</div>
         </div>
         <div className="w-full space-y-2">
           <input type="text" value={message} onChange={e => setMessage(e.target.value)}
@@ -314,7 +315,7 @@ export default function SellOfferPage() {
   // ========== INPUT PHASE ==========
   return (
     <div className="pb-24">
-      <Header title="เสนอขายบิบ" showBack />
+      <Header title="เสนอขาย" showBack />
       <div className="p-4 space-y-4">
         {/* Listing info - the buy listing */}
         <div className="bg-white rounded-2xl p-4 shadow-sm">
@@ -323,8 +324,8 @@ export default function SellOfferPage() {
               <div className="flex items-center gap-2 mb-1">
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700">🔍 ตั้งรับ</span>
               </div>
-              <h3 className="font-bold text-gray-800">{ev?.name} • {listing.distance}</h3>
-              <div className="text-xs text-gray-400 mt-0.5">{thaiDate} • {ev?.province}</div>
+              <h3 className="font-bold text-gray-800">{listingLabel(listing)}</h3>
+              {ev && <div className="text-xs text-gray-400 mt-0.5">{thaiDate} • {ev.province}</div>}
               <div className="flex items-center gap-1.5 mt-2">
                 {listing.users?.avatar_url ? (
                   <img src={listing.users.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
@@ -332,7 +333,7 @@ export default function SellOfferPage() {
                   <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px]">🏃</div>
                 )}
                 <span className="text-xs text-gray-500">{listing.users?.display_name}</span>
-                <span className="text-xs text-gray-400">ต้องการซื้อบิบ</span>
+                <span className="text-xs text-gray-400">ต้องการซื้อ</span>
               </div>
             </div>
           </div>

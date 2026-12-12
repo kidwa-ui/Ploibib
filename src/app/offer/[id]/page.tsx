@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { createClient } from '@/lib/supabase-client'
 import Header from '@/components/Header'
 import { sendNotification } from '@/lib/push-notifications'
+import { listingLabel, listingIncludes } from '@/lib/categories'
 
 export default function OfferPage() {
   const params = useParams()
@@ -108,7 +109,7 @@ export default function OfferPage() {
       return
     }
 
-    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนสนใจบิบของคุณ!', '/matches')
+    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนสนใจประกาศของคุณ!', '/matches')
     setPhase('confirmed')
     setSubmitting(false)
   }
@@ -165,7 +166,7 @@ export default function OfferPage() {
       return
     }
 
-    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนสนใจบิบของคุณ!', '/matches')
+    sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนสนใจประกาศของคุณ!', '/matches')
     setPhase('confirmed')
     setSubmitting(false)
   }
@@ -190,12 +191,8 @@ export default function OfferPage() {
 
   const ev = listing.events
   const thaiDate = ev ? new Date(ev.event_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) : ''
-  const includes: string[] = []
-  if (listing.includes_bib) includes.push(`บิบ${listing.bib_gender ? ` (${listing.bib_gender})` : ''}`)
-  if (listing.includes_shirt) includes.push(`เสื้อ${listing.shirt_size ? ` ${listing.shirt_size}` : ''}`)
-  if (listing.includes_finisher_shirt) includes.push(`Finisher${listing.finisher_shirt_size ? ` ${listing.finisher_shirt_size}` : ''}`)
-  if (listing.includes_medal) includes.push('เหรียญ')
-  if (listing.includes_other) includes.push(listing.includes_other)
+  const includes = listingIncludes(listing)
+  const label = listingLabel(listing)
 
   // ========== CONFIRMED ==========
   if (phase === 'confirmed') {
@@ -331,7 +328,7 @@ export default function OfferPage() {
 
           {/* Listing summary */}
           <div className="bg-gray-50 rounded-xl p-3 w-full mb-4">
-            <div className="text-sm font-semibold text-gray-700">{ev?.name} • {listing.distance}</div>
+            <div className="text-sm font-semibold text-gray-700">{label}</div>
             <div className="flex gap-1 mt-1 flex-wrap">
               {includes.map(inc => <span key={inc} className="text-[10px] bg-white text-gray-500 px-1.5 py-0.5 rounded">{inc}</span>)}
             </div>
@@ -363,11 +360,17 @@ export default function OfferPage() {
               <Image src={listing.bib_image_url} alt="" width={80} height={80} loading="lazy" sizes="80px" className="w-20 h-20 rounded-xl object-cover" />
             )}
             <div className="flex-1">
-              <h3 className="font-bold text-gray-800">{ev?.name} • {listing.distance}</h3>
-              <div className="text-xs text-gray-400 mt-0.5">{thaiDate} • {ev?.province}</div>
+              <h3 className="font-bold text-gray-800">{label}</h3>
+              {ev && <div className="text-xs text-gray-400 mt-0.5">{thaiDate} • {ev.province}</div>}
               <div className="flex gap-1 mt-2 flex-wrap">
                 {includes.map(inc => <span key={inc} className="text-[10px] bg-gray-50 text-gray-500 px-1.5 py-0.5 rounded">{inc}</span>)}
               </div>
+              {listing.note && (
+                <div className="text-xs text-gray-500 mt-2">&quot;{listing.note}&quot;</div>
+              )}
+              {listing.category === 'shoes' && listing.sell_reason && (
+                <div className="text-xs text-gray-400 mt-1">เหตุผลที่ขาย: {listing.sell_reason}</div>
+              )}
               <div className="flex items-center gap-1.5 mt-2">
                 {listing.users?.avatar_url ? (
                   <img src={listing.users.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />

@@ -140,3 +140,72 @@ export const SHOE_INCLUDES = [
 
 export const SHIRT_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', '2XL', '3XL']
 export const DEFAULT_DISTANCES = ['5K', '10K', '21.1K', '42.2K']
+
+// ─── Display helpers (work for every category) ───────────────────────────────
+// Pages used to hard-code `${event} • ${distance}`, which renders blank or
+// "• null" for hotel / gear / shoes listings.
+
+// Fields a query must select for these helpers to work
+export const LISTING_DISPLAY_FIELDS =
+  'category, distance, hotel_name, room_type, gear_type, listing_mode, shoe_brand, shoe_model, shoe_size'
+
+const isBib = (l: any) => !l?.category || l.category === 'bib_road' || l.category === 'bib_trail'
+
+// Main title: event name for bibs, the item itself for everything else
+export function listingTitle(l: any): string {
+  if (!l) return ''
+  if (l.category === 'hotel') return l.hotel_name || 'โรงแรม'
+  if (l.category === 'gear') return l.gear_type || 'อุปกรณ์วิ่ง'
+  if (l.category === 'shoes') return [l.shoe_brand, l.shoe_model].filter(Boolean).join(' ') || 'รองเท้าวิ่ง'
+  return l.events?.name || 'งานวิ่ง'
+}
+
+// Secondary line: distance for bibs; room / size / event for the rest
+export function listingSubtitle(l: any): string {
+  if (!l) return ''
+  const ev = l.events?.name
+  if (l.category === 'hotel') return [l.room_type, ev].filter(Boolean).join(' • ')
+  if (l.category === 'gear') return [l.listing_mode === 'rent' ? 'ให้เช่า' : null, ev].filter(Boolean).join(' • ')
+  if (l.category === 'shoes') return [l.shoe_size ? `ไซส์ ${l.shoe_size}` : null, ev].filter(Boolean).join(' • ')
+  return l.distance || ''
+}
+
+// "Title • subtitle" on one line
+export function listingLabel(l: any): string {
+  return [listingTitle(l), listingSubtitle(l)].filter(Boolean).join(' • ')
+}
+
+// What's included, as chips
+export function listingIncludes(l: any): string[] {
+  if (!l) return []
+  const out: string[] = []
+  const fromJson = (items: any, defs: { key: string; label: string }[]) => {
+    if (!Array.isArray(items)) return
+    items.forEach(it => {
+      if (typeof it === 'string') {
+        const def = defs.find(d => d.key === it)
+        if (def && def.key !== 'other') out.push(def.label)
+      } else if (it?.other) {
+        out.push(it.other)
+      }
+    })
+  }
+
+  if (l.category === 'hotel') {
+    if (l.max_guests) out.push(`พักได้ ${l.max_guests} คน`)
+    fromJson(l.hotel_includes, HOTEL_AMENITIES)
+    return out
+  }
+  if (l.category === 'shoes') {
+    fromJson(l.shoe_includes, SHOE_INCLUDES)
+    return out
+  }
+  if (!isBib(l)) return out
+
+  if (l.includes_bib) out.push(`บิบ${l.bib_gender ? ` (${l.bib_gender})` : ''}`)
+  if (l.includes_shirt) out.push(`เสื้อ${l.shirt_size ? ` ${l.shirt_size}` : ''}`)
+  if (l.includes_finisher_shirt) out.push(`Finisher${l.finisher_shirt_size ? ` ${l.finisher_shirt_size}` : ''}`)
+  if (l.includes_medal) out.push('เหรียญ')
+  if (l.includes_other) out.push(l.includes_other)
+  return out
+}
