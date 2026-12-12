@@ -21,8 +21,11 @@ export default function Header({ title, showBack, right }: { title: string; show
       )}
       <h1 className="text-[17px] font-bold flex-1 tracking-tight">{title}</h1>
       {right}
-      <ChatButton />
-      <HamburgerMenu />
+      {/* On desktop the global DesktopHeader already has chat + menu */}
+      <div className="md:hidden flex items-center gap-3">
+        <ChatButton />
+        <HamburgerMenu />
+      </div>
     </div>
   )
 }

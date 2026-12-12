@@ -141,6 +141,7 @@ supabase-migration-v11.sql
 supabase-migration-v12.sql
 supabase-migration-v13.sql
 supabase-migration-v14.sql
+supabase-migration-v15.sql
 ```
 
 ### Run Development Server

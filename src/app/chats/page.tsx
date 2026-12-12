@@ -6,14 +6,12 @@ import Link from 'next/link'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
 import { LISTING_DISPLAY_FIELDS, listingTitle } from '@/lib/categories'
+import { isChatOpen } from '@/lib/chat'
 
-function isChatOpen(offer: any) {
-  if (offer.status !== 'accepted' && offer.status !== 'completed') return false
-  if (offer.completed_at) {
-    const expiry = new Date(offer.completed_at).getTime() + 2 * 24 * 60 * 60 * 1000
-    return Date.now() < expiry
-  }
-  return true
+const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
+  pending: { label: 'รอตอบรับ', cls: 'bg-amber-50 text-amber-600' },
+  rejected: { label: 'ถูกปฏิเสธ', cls: 'bg-gray-100 text-gray-400' },
+  cancelled: { label: 'ยกเลิกแล้ว', cls: 'bg-gray-100 text-gray-400' },
 }
 
 function getTimeAgo(dateStr: string) {
@@ -44,15 +42,16 @@ export default function ChatsPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/login?redirect=/chats'); return }
 
-      // Chats exist for accepted/completed deals only (messages RLS)
+      // Every offer has a chat — from the moment it's made (see lib/chat.ts)
       const { data: offers } = await supabase
         .from('offers')
-        .select(`id, status, offer_price, completed_at, buyer_id, seller_id, updated_at, created_at, buyer:buyer_id ( display_name, avatar_url ), seller:seller_id ( display_name, avatar_url ), listings ( ${LISTING_DISPLAY_FIELDS}, events ( name ) )`)
+        .select(`*, buyer:buyer_id ( display_name, avatar_url ), seller:seller_id ( display_name, avatar_url ), listings ( ${LISTING_DISPLAY_FIELDS}, events ( name ) )`)
         .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
-        .in('status', ['accepted', 'completed'])
+        .order('created_at', { ascending: false })
+        .limit(200)
 
-      const offerList = offers || []
-      const ids = offerList.map((o: any) => o.id)
+      const allOffers = offers || []
+      const ids = allOffers.map((o: any) => o.id)
 
       // Latest message per chat
       const lastMsgs: Record<string, any> = {}
@@ -70,6 +69,11 @@ export default function ChatsPage() {
       const unreadMap: Record<string, number> = {}
       const { data: unreadData } = await supabase.rpc('get_unread_message_counts')
       ;(unreadData || []).forEach((r: any) => { unreadMap[r.offer_id] = Number(r.unread) })
+
+      // Rejected / cancelled offers only show if someone actually talked,
+      // or the 2-day "last word" window is still open
+      const offerList = allOffers.filter((o: any) =>
+        !['rejected', 'cancelled'].includes(o.status) || lastMsgs[o.id] || isChatOpen(o))
 
       const enriched = offerList.map((o: any) => ({
         ...o,
@@ -104,7 +108,7 @@ export default function ChatsPage() {
           <div className="text-center py-16">
             <div className="text-5xl mb-4">💬</div>
             <div className="text-gray-500">ยังไม่มีแชท</div>
-            <div className="text-gray-400 text-sm mt-1">แชทจะเปิดเมื่อดีลถูกตอบรับแล้ว</div>
+            <div className="text-gray-400 text-sm mt-1">แชทจะเปิดเมื่อคุณยื่นข้อเสนอ หรือมีคนยื่นข้อเสนอให้คุณ</div>
             <Link href="/search" className="inline-block mt-4 bg-blue-600 text-white px-6 py-2.5 rounded-xl font-semibold text-sm">🔍 เข้าตลาด</Link>
           </div>
         ) : rows.map((row: any) => {
@@ -143,8 +147,12 @@ export default function ChatsPage() {
                     : 'เริ่มสนทนาได้เลย!'}
                 </div>
               </div>
-              {!row._open && (
+              {!row._open ? (
                 <span className="shrink-0 text-[10px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">ปิดแล้ว</span>
+              ) : STATUS_CHIP[row.status] && (
+                <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full ${STATUS_CHIP[row.status].cls}`}>
+                  {STATUS_CHIP[row.status].label}
+                </span>
               )}
             </Link>
           )

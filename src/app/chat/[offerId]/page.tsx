@@ -2,10 +2,12 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
+import Link from 'next/link'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
 import { sendNotification } from '@/lib/push-notifications'
 import { listingTitle } from '@/lib/categories'
+import { isChatOpen, chatTimeLeft, OFFER_STATUS_LABEL } from '@/lib/chat'
 
 export default function ChatPage() {
   const params = useParams()
@@ -21,7 +23,6 @@ export default function ChatPage() {
   const [newMessage, setNewMessage] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState(false)
-  const [chatExpired, setChatExpired] = useState(false)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const loaded = useRef(false)
@@ -69,12 +70,6 @@ export default function ChatPage() {
       const isBuyer = offerData.buyer_id === user.id
       setOtherUser(isBuyer ? offerData.seller : offerData.buyer)
 
-      // Check chat expiry
-      if (offerData.completed_at) {
-        const expiry = new Date(offerData.completed_at).getTime() + 2 * 24 * 60 * 60 * 1000
-        setChatExpired(Date.now() >= expiry)
-      }
-
       // Fetch messages
       await fetchMessages()
       setLoading(false)
@@ -82,12 +77,24 @@ export default function ChatPage() {
     init()
   }, [offerId])
 
-  // Poll for new messages every 5 seconds
+  // The deal can change while the chat is open (accepted, rejected, ...)
+  const refreshOffer = useCallback(async () => {
+    const { data } = await supabase
+      .from('offers')
+      .select('status, completed_at, closed_at, buyer_confirmed, seller_confirmed')
+      .eq('id', offerId)
+      .maybeSingle()
+    if (data) setOffer((prev: any) => prev ? { ...prev, ...data } : prev)
+  }, [offerId])
+
+  const chatOpen = isChatOpen(offer)
+
+  // Poll for new messages + deal status every 5 seconds
   useEffect(() => {
-    if (loading || chatExpired) return
-    const interval = setInterval(fetchMessages, 5000)
+    if (loading || !chatOpen) return
+    const interval = setInterval(() => { fetchMessages(); refreshOffer() }, 5000)
     return () => clearInterval(interval)
-  }, [loading, chatExpired, fetchMessages])
+  }, [loading, chatOpen, fetchMessages, refreshOffer])
 
   // Auto-scroll when new messages arrive
   useEffect(() => {
@@ -110,7 +117,7 @@ export default function ChatPage() {
   }, [messages, user, loading])
 
   const sendMessage = async () => {
-    if (!newMessage.trim() || !user || sending || chatExpired) return
+    if (!newMessage.trim() || !user || sending || !chatOpen) return
     setSending(true)
     const content = newMessage.trim()
     setNewMessage('')
@@ -140,6 +147,7 @@ export default function ChatPage() {
       setNewMessage(content)
       setSendError(true)
       setSending(false)
+      refreshOffer()  // maybe the chat just closed
       return
     }
 
@@ -170,6 +178,13 @@ export default function ChatPage() {
   )
 
   const eventName = listingTitle(offer.listings) || 'ดีล'
+  const timeLeft = chatTimeLeft(offer)
+  const isListingOwner = offer.listings?.user_id === user?.id
+  const closedText = offer.status === 'completed'
+    ? 'แชทนี้ปิดแล้ว เนื่องจากดีลสำเร็จเกิน 2 วัน'
+    : offer.status === 'rejected' ? 'แชทนี้ปิดแล้ว เนื่องจากข้อเสนอถูกปฏิเสธเกิน 2 วัน'
+    : offer.status === 'cancelled' ? 'แชทนี้ปิดแล้ว เนื่องจากข้อเสนอถูกยกเลิกเกิน 2 วัน'
+    : 'แชทนี้ปิดแล้ว'
 
   return (
     <div className="flex flex-col h-screen max-h-screen">
@@ -182,12 +197,18 @@ export default function ChatPage() {
         }
       />
 
-      {/* Chat expired banner */}
-      {chatExpired && (
-        <div className="bg-gray-100 px-4 py-2 text-center text-xs text-gray-500">
-          แชทนี้ปิดแล้วเนื่องจากดีลเสร็จสิ้นเกิน 2 วัน
+      {/* Status banner */}
+      {!chatOpen ? (
+        <div className="bg-gray-100 px-4 py-2 text-center text-xs text-gray-500">{closedText}</div>
+      ) : offer.status === 'pending' ? (
+        <div className="bg-amber-50 border-b border-amber-100 px-4 py-2 text-center text-xs text-amber-700">
+          ⏳ ข้อเสนอนี้ยังรอการตอบรับ — คุยรายละเอียดกันได้ แต่<b>อย่าเพิ่งโอนเงิน</b>จนกว่าดีลจะถูกตอบรับ
         </div>
-      )}
+      ) : (offer.status === 'rejected' || offer.status === 'cancelled') ? (
+        <div className="bg-gray-100 px-4 py-2 text-center text-xs text-gray-500">
+          ข้อเสนอนี้{offer.status === 'rejected' ? 'ถูกปฏิเสธ' : 'ถูกยกเลิก'}แล้ว · ส่งข้อความได้อีก {timeLeft}
+        </div>
+      ) : null}
 
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50">
@@ -195,15 +216,23 @@ export default function ChatPage() {
         <div className="bg-blue-50 rounded-xl p-3 text-center text-xs text-blue-600 mb-2">
           <div className="font-semibold">{eventName} • ฿{offer.offer_price?.toLocaleString()}</div>
           <div className="text-[10px] text-blue-400 mt-0.5">
-            {offer.status === 'completed' ? 'ดีลสำเร็จแล้ว' : 'กำลังดำเนินการ'}
+            {OFFER_STATUS_LABEL[offer.status] || ''}
+            {offer.status === 'pending' && isListingOwner && (
+              <> · <Link href="/matches" className="underline font-semibold">ตอบรับ/ปฏิเสธ</Link></>
+            )}
           </div>
+          {offer.message && (
+            <div className="mt-2 pt-2 border-t border-blue-100 text-[11px] text-gray-600 text-left whitespace-pre-wrap break-words">
+              <span className="text-blue-400">📝 ข้อความแนบข้อเสนอ:</span> {offer.message}
+            </div>
+          )}
         </div>
 
         {messages.length === 0 && (
           <div className="text-center py-8">
             <div className="text-3xl mb-2">💬</div>
             <div className="text-sm text-gray-400">เริ่มสนทนาได้เลย!</div>
-            <div className="text-xs text-gray-300 mt-1">พูดคุยนัดหมายรับส่งบิบ</div>
+            <div className="text-xs text-gray-300 mt-1">สอบถามรายละเอียด หรือนัดหมายรับส่งของ</div>
           </div>
         )}
 
@@ -265,7 +294,7 @@ export default function ChatPage() {
           <button onClick={() => setSendError(false)} className="text-red-400 ml-2">✕</button>
         </div>
       )}
-      {!chatExpired ? (
+      {chatOpen ? (
         <div className="bg-white border-t border-gray-100 p-3 flex gap-2 shrink-0">
           <input
             type="text"
@@ -273,6 +302,7 @@ export default function ChatPage() {
             onChange={e => setNewMessage(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage() } }}
             placeholder="พิมพ์ข้อความ..."
+            maxLength={1000}
             className="flex-1 bg-gray-100 rounded-full px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200"
           />
           <button

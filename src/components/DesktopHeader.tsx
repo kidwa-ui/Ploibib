@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase-client'
 import EventSearchBar from './EventSearchBar'
 import HamburgerMenu from './HamburgerMenu'
 import ChatButton from './ChatButton'
+import NotificationBell from './NotificationBell'
 
 export default function DesktopHeader() {
   const [user, setUser] = useState<any>(null)
@@ -78,6 +79,7 @@ export default function DesktopHeader() {
             </svg>
             {user ? 'โปรไฟล์' : 'เข้าสู่ระบบ'}
           </Link>
+          <NotificationBell />
           <ChatButton />
           <HamburgerMenu />
         </div>

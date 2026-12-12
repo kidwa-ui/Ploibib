@@ -23,6 +23,7 @@ export default function SellOfferPage() {
 
   // For hidden price: seller enters their min price
   const [sellerMinPrice, setSellerMinPrice] = useState('')
+  const [offerId, setOfferId] = useState<string | null>(null)
   const [phase, setPhase] = useState<'input' | 'calculating' | 'result' | 'no_match' | 'confirmed' | 'already' | 'own_listing' | 'unavailable'>('input')
   const [calculatedPrice, setCalculatedPrice] = useState(0)
   const [displayPrice, setDisplayPrice] = useState(0)
@@ -59,7 +60,7 @@ export default function SellOfferPage() {
       .eq('status', 'pending')
       .maybeSingle()
 
-    if (existing) setPhase('already')
+    if (existing) { setOfferId(existing.id); setPhase('already') }
 
     setListing(data)
     setLoading(false)
@@ -88,14 +89,14 @@ export default function SellOfferPage() {
     if (!user || !listing) return
     setSubmitting(true)
     setError('')
-    const { error: err } = await supabase.from('offers').insert({
+    const { data: newOffer, error: err } = await supabase.from('offers').insert({
       listing_id: listing.id,
       buyer_id: listing.user_id,   // the person who posted the buy listing
       seller_id: user.id,           // current user (offering to sell)
       offer_price: listing.asking_price,
       message: message || null,
       status: 'pending',
-    })
+    }).select('id').single()
     if (err) {
       setError(err.message.includes('unique') ? 'คุณเสนอขายไปแล้ว'
         : err.message.includes('rate_limit_exceeded') ? 'ยื่นข้อเสนอได้สูงสุด 10 ครั้งต่อวัน'
@@ -104,6 +105,7 @@ export default function SellOfferPage() {
       return
     }
     sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนเสนอขายให้คุณ!', '/matches')
+    setOfferId(newOffer?.id || null)
     setPhase('confirmed')
     setSubmitting(false)
   }
@@ -141,14 +143,14 @@ export default function SellOfferPage() {
   const handleHiddenPriceConfirm = async () => {
     if (!user || !listing) return
     setSubmitting(true)
-    const { error: err } = await supabase.from('offers').insert({
+    const { data: newOffer, error: err } = await supabase.from('offers').insert({
       listing_id: listing.id,
       buyer_id: listing.user_id,
       seller_id: user.id,
       offer_price: calculatedPrice,
       message: message || null,
       status: 'pending',
-    })
+    }).select('id').single()
     if (err) {
       setError(err.message.includes('unique') ? 'คุณเสนอขายไปแล้ว'
         : err.message.includes('rate_limit_exceeded') ? 'ยื่นข้อเสนอได้สูงสุด 10 ครั้งต่อวัน'
@@ -157,6 +159,7 @@ export default function SellOfferPage() {
       return
     }
     sendNotification(listing.user_id, 'PloiBib', '🔔 มีคนเสนอขายให้คุณ!', '/matches')
+    setOfferId(newOffer?.id || null)
     setPhase('confirmed')
     setSubmitting(false)
   }
@@ -211,10 +214,18 @@ export default function SellOfferPage() {
           <svg className="w-10 h-10 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
         </div>
         <h2 className="text-xl font-bold text-gray-800 mb-2">เสนอขายสำเร็จ!</h2>
-        <p className="text-gray-400 text-sm text-center mb-6">รอผู้ซื้อตอบรับ<br/>คุณจะเห็นสถานะในหน้า &quot;แมทช์&quot;</p>
-        <button onClick={() => router.push('/matches')} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-semibold text-sm">
-          ดูข้อเสนอของฉัน
-        </button>
+        <p className="text-gray-400 text-sm text-center mb-6">รอผู้ซื้อตอบรับ<br/>ระหว่างนี้แชทสอบถามผู้ซื้อได้เลย</p>
+        <div className="flex flex-col gap-2 w-full max-w-xs">
+          {offerId && (
+            <button onClick={() => router.push(`/chat/${offerId}`)} className="bg-blue-600 text-white py-3 rounded-xl font-semibold text-sm">
+              💬 แชทกับผู้ซื้อ
+            </button>
+          )}
+          <button onClick={() => router.push('/matches')}
+            className={`py-3 rounded-xl font-semibold text-sm ${offerId ? 'bg-gray-100 text-gray-600' : 'bg-blue-600 text-white'}`}>
+            ดูข้อเสนอของฉัน
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -226,9 +237,17 @@ export default function SellOfferPage() {
         <div className="text-5xl mb-4">📩</div>
         <h2 className="text-xl font-bold text-gray-800 mb-2">เสนอขายไปแล้ว</h2>
         <p className="text-gray-400 text-sm text-center mb-6">คุณได้เสนอขายสำหรับประกาศนี้แล้ว<br/>รอผู้ซื้อตอบรับ</p>
-        <button onClick={() => router.push('/matches')} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-semibold text-sm">
-          ดูข้อเสนอของฉัน
-        </button>
+        <div className="flex flex-col gap-2 w-full max-w-xs">
+          {offerId && (
+            <button onClick={() => router.push(`/chat/${offerId}`)} className="bg-blue-600 text-white py-3 rounded-xl font-semibold text-sm">
+              💬 แชทกับผู้ซื้อ
+            </button>
+          )}
+          <button onClick={() => router.push('/matches')}
+            className={`py-3 rounded-xl font-semibold text-sm ${offerId ? 'bg-gray-100 text-gray-600' : 'bg-blue-600 text-white'}`}>
+            ดูข้อเสนอของฉัน
+          </button>
+        </div>
       </div>
     </div>
   )

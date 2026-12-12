@@ -7,6 +7,7 @@ import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
 import { sendNotification } from '@/lib/push-notifications'
 import { LISTING_DISPLAY_FIELDS, listingLabel, listingTitle, listingSubtitle } from '@/lib/categories'
+import { isChatOpen, chatTimeLeft } from '@/lib/chat'
 
 const SHIPPING_PROVIDERS = ['Kerry', 'Flash', 'ไปรษณีย์ไทย', 'J&T', 'อื่นๆ']
 
@@ -122,6 +123,7 @@ export default function NotificationsPage() {
   const reload = async () => { loaded.current = false; await load() }
 
   const handleOffer = async (offerId: string, action: 'accepted' | 'rejected') => {
+    if (action === 'rejected' && !confirm('ปฏิเสธข้อเสนอนี้?\n\nหลังปฏิเสธ คุณยังส่งข้อความถึงอีกฝ่ายได้อีก 2 วัน')) return
     setProcessing(offerId)
     // .eq('status','pending') guards against double-accepting a stale card
     const { error } = await supabase.from('offers').update({
@@ -136,12 +138,12 @@ export default function NotificationsPage() {
       return
     }
 
-    if (action === 'accepted') {
-      const offer = items.find(o => o.id === offerId)
-      if (offer) {
-        const otherId = offer._role === 'seller' ? offer.buyer_id : offer.seller_id
-        sendNotification(otherId, 'PloiBib', '✅ ผู้ขายตอบรับแล้ว!', '/matches')
-      }
+    const answered = items.find(o => o.id === offerId)
+    if (answered) {
+      const otherId = answered._role === 'seller' ? answered.buyer_id : answered.seller_id
+      sendNotification(otherId, 'PloiBib',
+        action === 'accepted' ? '✅ ข้อเสนอของคุณได้รับการตอบรับแล้ว!' : '❌ ข้อเสนอของคุณถูกปฏิเสธ',
+        action === 'accepted' ? '/matches' : `/chat/${offerId}`)
     }
     await reload()
     setProcessing(null)
@@ -286,15 +288,6 @@ export default function NotificationsPage() {
     setShippingCost(offer.shipping_cost?.toString() || '')
   }
 
-  const isChatOpen = (offer: any) => {
-    if (offer.status !== 'accepted' && offer.status !== 'completed') return false
-    if (offer.completed_at) {
-      const expiry = new Date(offer.completed_at).getTime() + 2 * 24 * 60 * 60 * 1000
-      return Date.now() < expiry
-    }
-    return true
-  }
-
   const needsAction = (item: any) => {
     if (item._type === 'listing') return false
     if (item.status === 'pending' && item._isIncoming) return true
@@ -396,6 +389,12 @@ export default function NotificationsPage() {
                     {offer.status === 'pending' && !offer._isIncoming && (
                       <span className="text-[10px] text-gray-400">รอ{offer._role === 'buyer' ? 'ผู้ขาย' : 'ผู้ซื้อ'}ตอบรับ</span>
                     )}
+
+                    {offer.status === 'pending' && offer.message && (
+                      <div className="mt-1.5 text-xs text-gray-600 bg-gray-50 rounded-lg px-2.5 py-1.5 whitespace-pre-wrap break-words">
+                        📝 {offer.message}
+                      </div>
+                    )}
                   </div>
 
                   <Link href={`/profile/${counterpartyId}`} className="shrink-0 flex flex-col items-center gap-1" onClick={e => e.stopPropagation()}>
@@ -410,12 +409,16 @@ export default function NotificationsPage() {
                   </Link>
                 </div>
 
-                {/* Withdraw button for my own pending offer */}
+                {/* My own pending offer: chat + withdraw */}
                 {offer.status === 'pending' && !offer._isIncoming && (
-                  <div className="mt-3 ml-5" onClick={e => e.stopPropagation()}>
+                  <div className="flex gap-2 mt-3 ml-5" onClick={e => e.stopPropagation()}>
+                    <Link href={`/chat/${offer.id}`}
+                      className="flex-1 py-2 bg-blue-50 text-blue-600 rounded-xl text-xs font-semibold text-center hover:bg-blue-100 transition">
+                      💬 แชท
+                    </Link>
                     <button onClick={() => handleCancelPending(offer.id)}
                       disabled={processing === offer.id}
-                      className="w-full py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-400 hover:text-red-500 hover:border-red-200 transition disabled:opacity-50">
+                      className="flex-1 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-400 hover:text-red-500 hover:border-red-200 transition disabled:opacity-50">
                       {processing === offer.id ? '...' : 'ถอนข้อเสนอ ✗'}
                     </button>
                   </div>
@@ -424,6 +427,10 @@ export default function NotificationsPage() {
                 {/* Inline action for pending incoming */}
                 {offer.status === 'pending' && offer._isIncoming && (
                   <div className="flex gap-2 mt-3 ml-5" onClick={e => e.stopPropagation()}>
+                    <Link href={`/chat/${offer.id}`} aria-label="แชท"
+                      className="w-11 shrink-0 py-2 bg-blue-50 text-blue-600 rounded-xl text-sm font-semibold flex items-center justify-center hover:bg-blue-100 transition">
+                      💬
+                    </Link>
                     <button onClick={() => handleOffer(offer.id, 'rejected')}
                       disabled={processing === offer.id}
                       className="flex-1 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-50 disabled:opacity-50">
@@ -437,6 +444,17 @@ export default function NotificationsPage() {
                   </div>
                 )}
               </div>
+
+              {/* Rejected / cancelled: last words while the chat is still open */}
+              {(offer.status === 'rejected' || offer.status === 'cancelled') && chatOpen && (
+                <div className="px-4 pb-4 -mt-1 ml-5" onClick={e => e.stopPropagation()}>
+                  <Link href={`/chat/${offer.id}`}
+                    className="block w-full py-2 bg-gray-100 text-gray-600 rounded-xl text-xs font-semibold text-center hover:bg-gray-200 transition">
+                    💬 ส่งข้อความถึง {counterparty?.display_name || 'อีกฝ่าย'}
+                    <span className="font-normal text-gray-400"> · แชทปิดใน {chatTimeLeft(offer)}</span>
+                  </Link>
+                </div>
+              )}
 
               {/* Expanded */}
               {isExpanded && (offer.status === 'accepted' || isDealDone) && (

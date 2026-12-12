@@ -2,8 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase-client'
+import { useActionCount } from '@/lib/useActionCount'
 
 /* ─── Icons ─────────────────────────────────────────────────────────────── */
 
@@ -100,45 +99,10 @@ function TabItem({
 
 export default function BottomNav() {
   const pathname = usePathname()
-  const [pendingCount, setPendingCount] = useState(0)
 
   const isChat = pathname.startsWith('/chat/')
   const isCreateActive = pathname.startsWith('/create')
-
-  useEffect(() => {
-    if (isChat) return
-    async function checkOffers() {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-
-      const [pendingRes, acceptedRes] = await Promise.all([
-        supabase
-          .from('offers')
-          .select('*', { count: 'exact', head: true })
-          .or(`seller_id.eq.${user.id},buyer_id.eq.${user.id}`)
-          .eq('status', 'pending'),
-        supabase
-          .from('offers')
-          .select('buyer_id, seller_id, buyer_confirmed, seller_confirmed, delivery_method')
-          .or(`seller_id.eq.${user.id},buyer_id.eq.${user.id}`)
-          .eq('status', 'accepted'),
-      ])
-
-      let actionNeeded = pendingRes.count || 0
-      ;(acceptedRes.data || []).forEach((o: any) => {
-        const isSeller = o.seller_id === user.id
-        const myConfirmed = isSeller ? o.seller_confirmed : o.buyer_confirmed
-        if (!myConfirmed) actionNeeded++
-      })
-
-      setPendingCount(actionNeeded)
-    }
-
-    checkOffers()
-    const interval = setInterval(checkOffers, 30000)
-    return () => clearInterval(interval)
-  }, [pathname, isChat])
+  const { count: pendingCount } = useActionCount(!isChat)
 
   if (isChat) return null
 
