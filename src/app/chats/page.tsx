@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
+import { LISTING_DISPLAY_FIELDS, listingTitle } from '@/lib/categories'
 
 function isChatOpen(offer: any) {
   if (offer.status !== 'accepted' && offer.status !== 'completed') return false
@@ -46,7 +47,7 @@ export default function ChatsPage() {
       // Chats exist for accepted/completed deals only (messages RLS)
       const { data: offers } = await supabase
         .from('offers')
-        .select('id, status, offer_price, completed_at, buyer_id, seller_id, updated_at, created_at, buyer:buyer_id ( display_name, avatar_url ), seller:seller_id ( display_name, avatar_url ), listings ( category, distance, events ( name ) )')
+        .select(`id, status, offer_price, completed_at, buyer_id, seller_id, updated_at, created_at, buyer:buyer_id ( display_name, avatar_url ), seller:seller_id ( display_name, avatar_url ), listings ( ${LISTING_DISPLAY_FIELDS}, events ( name ) )`)
         .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
         .in('status', ['accepted', 'completed'])
 
@@ -107,7 +108,6 @@ export default function ChatsPage() {
             <Link href="/search" className="inline-block mt-4 bg-blue-600 text-white px-6 py-2.5 rounded-xl font-semibold text-sm">🔍 เข้าตลาด</Link>
           </div>
         ) : rows.map((row: any) => {
-          const ev = row.listings?.events
           const other = row._other
           return (
             <Link key={row.id} href={`/chat/${row.id}`}
@@ -135,7 +135,7 @@ export default function ChatsPage() {
                   </span>
                 </div>
                 <div className="text-[11px] text-gray-400 truncate">
-                  {ev?.name || row.listings?.category || 'ดีล'} • ฿{row.offer_price?.toLocaleString()}
+                  {listingTitle(row.listings) || 'ดีล'} • ฿{row.offer_price?.toLocaleString()}
                 </div>
                 <div className={`text-xs truncate mt-0.5 ${row._unread > 0 ? 'text-gray-700 font-medium' : 'text-gray-400'}`}>
                   {row._last

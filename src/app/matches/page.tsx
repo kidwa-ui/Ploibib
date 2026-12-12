@@ -6,6 +6,7 @@ import Link from 'next/link'
 import Header from '@/components/Header'
 import { createClient } from '@/lib/supabase-client'
 import { sendNotification } from '@/lib/push-notifications'
+import { LISTING_DISPLAY_FIELDS, listingLabel, listingTitle, listingSubtitle } from '@/lib/categories'
 
 const SHIPPING_PROVIDERS = ['Kerry', 'Flash', 'ไปรษณีย์ไทย', 'J&T', 'อื่นๆ']
 
@@ -52,11 +53,11 @@ export default function NotificationsPage() {
 
     const [asSellerRes, asBuyerRes, listRes, reviewRes] = await Promise.all([
       supabase.from('offers')
-        .select('*, listings ( id, type, distance, category, events ( name, event_date, province ) ), counterparty:buyer_id ( display_name, avatar_url )')
+        .select(`*, listings ( id, type, ${LISTING_DISPLAY_FIELDS}, events ( name, event_date, province ) ), counterparty:buyer_id ( display_name, avatar_url )`)
         .eq('seller_id', user.id)
         .order('created_at', { ascending: false }),
       supabase.from('offers')
-        .select('*, listings ( id, type, distance, category, events ( name, event_date, province ) ), counterparty:seller_id ( display_name, avatar_url )')
+        .select(`*, listings ( id, type, ${LISTING_DISPLAY_FIELDS}, events ( name, event_date, province ) ), counterparty:seller_id ( display_name, avatar_url )`)
         .eq('buyer_id', user.id)
         .order('created_at', { ascending: false }),
       supabase.from('listings')
@@ -328,7 +329,6 @@ export default function NotificationsPage() {
 
           const offer = item
           const listing = offer.listings
-          const ev = listing?.events
           const counterparty = offer.counterparty
           const counterpartyId = offer._role === 'seller' ? offer.buyer_id : offer.seller_id
           const myConfirmField = offer._myConfirmField as 'buyer' | 'seller'
@@ -383,7 +383,7 @@ export default function NotificationsPage() {
                     </div>
 
                     <div className="text-xs text-gray-500">
-                      {ev?.name} {listing?.distance && `• ${listing.distance}`}
+                      {listingLabel(listing)}
                     </div>
 
                     <div className="text-lg font-extrabold text-blue-600 mt-1">
@@ -693,8 +693,10 @@ export default function NotificationsPage() {
 }
 
 function ListingCard({ listing }: { listing: any }) {
-  const ev = listing.events
   const timeAgo = getTimeAgo(listing._sortDate)
+  const isBib = !listing.category || listing.category === 'bib_road' || listing.category === 'bib_trail'
+  const typeLabel = listing.type === 'sell' ? (isBib ? 'ปล่อยบิบ' : 'ขาย') : (isBib ? 'ตั้งรับ' : 'หาซื้อ')
+  const subtitle = listingSubtitle(listing)
   return (
     <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-50">
       <div className="flex items-start gap-3">
@@ -704,9 +706,9 @@ function ListingCard({ listing }: { listing: any }) {
         <div className="flex-1 min-w-0">
           <div className="text-[10px] text-gray-400 mb-1">{timeAgo}</div>
           <div className="text-sm font-semibold text-gray-800">
-            📤 คุณลงประกาศ {ev?.name || listing.category}
+            📤 คุณลงประกาศ {listingTitle(listing)}
           </div>
-          <div className="text-xs text-gray-500">{listing.distance} • {listing.type === 'sell' ? 'ปล่อยบิบ' : 'ตั้งรับ'}</div>
+          <div className="text-xs text-gray-500">{[subtitle, typeLabel].filter(Boolean).join(' • ')}</div>
           {listing.price_mode === 'open' && listing.asking_price && (
             <div className="text-sm font-bold text-blue-600 mt-1">฿{listing.asking_price?.toLocaleString()}</div>
           )}
